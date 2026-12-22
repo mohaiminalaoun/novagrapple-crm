@@ -1,6 +1,8 @@
 import { createApp } from './app.ts';
 import { config } from './config.ts';
 import { createDatabase } from './db/client.ts';
+import { createAuthRepository } from './modules/auth/auth.repository.ts';
+import { createAuthService } from './modules/auth/auth.service.ts';
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 
@@ -13,16 +15,17 @@ database
 		console.error('Database unreachable:', error.cause?.message ?? error.message),
 	);
 
-const server = createApp({ checkDatabase: database.checkConnection }).listen(
-	config.PORT,
-	config.HOST,
-	(error) => {
-		if (error) {
-			throw error;
-		}
-		console.log(`API listening on http://${config.HOST}:${config.PORT}`);
-	},
-);
+const app = createApp({
+	checkDatabase: database.checkConnection,
+	authService: createAuthService(createAuthRepository(database.db)),
+});
+
+const server = app.listen(config.PORT, config.HOST, (error) => {
+	if (error) {
+		throw error;
+	}
+	console.log(`API listening on http://${config.HOST}:${config.PORT}`);
+});
 
 function shutdown() {
 	server.close(async () => {

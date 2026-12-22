@@ -1,0 +1,51 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import { readSessionToken, requireAuth, SESSION_COOKIE } from './auth.middleware.ts';
+import type { AuthService } from './auth.service.ts';
+
+const cookieOptions = { httpOnly: true, secure: true, sameSite: 'lax' } as const;
+
+const loginSchema = z.object({
+	email: z.string().trim().toLowerCase().pipe(z.email()),
+	password: z.string().min(1).max(200),
+});
+
+export function createAuthRouter(authService: AuthService) {
+	const router = Router();
+
+	router.post('/login', async (req, res) => {
+		const body = loginSchema.safeParse(req.body);
+		if (!body.success) {
+			res.status(400).json({ error: 'Email and password are required' });
+			return;
+		}
+
+		const session = await authService.logIn(body.data.email, body.data.password);
+		if (!session) {
+			res.status(401).json({ error: 'Invalid email or password' });
+			return;
+		}
+
+		res.cookie(SESSION_COOKIE, session.token, {
+			...cookieOptions,
+			expires: session.expiresAt,
+		});
+		res.json({ user: session.user });
+	});
+
+	router.get('/me', requireAuth(authService), (_req, res) => {
+		const { userId, name, email, organizationId } = res.locals.auth;
+		res.json({ user: { id: userId, name, email }, organizationId });
+	});
+
+	router.post('/logout', async (req, res) => {
+		const token = readSessionToken(req);
+		if (token) {
+			await authService.logOut(token);
+		}
+		res.clearCookie(SESSION_COOKIE, cookieOptions);
+		res.status(204).end();
+	});
+
+	return router;
+}

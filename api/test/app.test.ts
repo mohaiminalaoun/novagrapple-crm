@@ -11,7 +11,13 @@ async function checkDatabase() {
 	}
 }
 
-const server = createApp({ checkDatabase }).listen(0, '127.0.0.1');
+const authService = {
+	logIn: async () => null,
+	authenticate: async () => undefined,
+	logOut: async () => {},
+};
+
+const server = createApp({ checkDatabase, authService }).listen(0, '127.0.0.1');
 let base = '';
 
 before(async () => {

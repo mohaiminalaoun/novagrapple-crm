@@ -102,3 +102,12 @@ export const memberships = pgTable(
 	},
 	(table) => [primaryKey({ columns: [table.userId, table.organizationId] })],
 );
+
+export const sessions = pgTable('sessions', {
+	tokenHash: text('token_hash').primaryKey(),
+	userId: uuid('user_id')
+		.notNull()
+		.references(() => users.id, { onDelete: 'cascade' }),
+	expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+	createdAt: createdAt(),
+});
