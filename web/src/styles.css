@@ -262,3 +262,12 @@ legend {
 .card a.row {
 	text-decoration: none;
 }
+nav {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+.status {
+	padding: 24px;
+	color: var(--muted);
+}

@@ -1,0 +1,39 @@
+export type User = {
+	id: string;
+	name: string;
+	email: string;
+};
+
+const UNREACHABLE = 'Could not reach the server. Try again.';
+
+export async function getCurrentUser(): Promise<User | null> {
+	const response = await fetch('/api/auth/me');
+	if (response.status === 401) {
+		return null;
+	}
+	if (!response.ok) {
+		throw new Error(UNREACHABLE);
+	}
+	return (await response.json()).user;
+}
+
+export async function logIn(email: string, password: string) {
+	const response = await fetch('/api/auth/login', {
+		method: 'POST',
+		headers: { 'content-type': 'application/json' },
+		body: JSON.stringify({ email, password }),
+	});
+	if (response.status === 400 || response.status === 401) {
+		throw new Error('Invalid email or password');
+	}
+	if (!response.ok) {
+		throw new Error(UNREACHABLE);
+	}
+}
+
+export async function logOut() {
+	const response = await fetch('/api/auth/logout', { method: 'POST' });
+	if (!response.ok) {
+		throw new Error(UNREACHABLE);
+	}
+}

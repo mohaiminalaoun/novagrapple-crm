@@ -1,17 +1,44 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { createBrowserRouter, Navigate } from 'react-router';
+import { createBrowserRouter, Navigate, redirect } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
+import { getCurrentUser } from './api/auth';
 import { Layout } from './Layout';
+import { LoginPage } from './pages/LoginPage';
 import { NewProspectPage } from './pages/NewProspectPage';
 import { ProspectDetailPage } from './pages/ProspectDetailPage';
 import { ProspectsPage } from './pages/ProspectsPage';
 import './styles.css';
 
+async function requireUser() {
+	const user = await getCurrentUser();
+	if (!user) {
+		throw redirect('/login');
+	}
+	return user;
+}
+
+async function redirectIfLoggedIn() {
+	// The form must still render when the API is down.
+	const user = await getCurrentUser().catch(() => null);
+	return user ? redirect('/prospects') : null;
+}
+
+const loading = <p className="status">Loading...</p>;
+
 const router = createBrowserRouter([
+	{
+		path: '/login',
+		element: <LoginPage />,
+		loader: redirectIfLoggedIn,
+		hydrateFallbackElement: loading,
+	},
 	{
 		path: '/',
 		element: <Layout />,
+		loader: requireUser,
+		hydrateFallbackElement: loading,
+		errorElement: <p className="status">Could not reach the server. Reload to try again.</p>,
 		children: [
 			{ index: true, element: <Navigate to="/prospects" replace /> },
 			{ path: 'prospects', element: <ProspectsPage /> },
