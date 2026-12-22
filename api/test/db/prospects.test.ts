@@ -1,28 +1,17 @@
 import assert from 'node:assert/strict';
-import { randomBytes } from 'node:crypto';
 import { after, before, test } from 'node:test';
-import { sql } from 'drizzle-orm';
-import { migrate } from 'drizzle-orm/node-postgres/migrator';
-import { createDatabase } from '../../src/db/client.ts';
 import { organizations, prospects } from '../../src/db/schema.ts';
+import { createTestDatabase } from './testDatabase.ts';
 
 const UNIQUE_VIOLATION = '23505';
 const CHECK_VIOLATION = '23514';
 
-const serverUrl = new URL(process.env.DATABASE_URL!);
-const testDatabaseName = `test_${randomBytes(6).toString('hex')}`;
-const testUrl = new URL(serverUrl);
-testUrl.pathname = `/${testDatabaseName}`;
-
-const server = createDatabase(serverUrl.href);
-let database: ReturnType<typeof createDatabase>;
+let database: Awaited<ReturnType<typeof createTestDatabase>>;
 let firstOrg = '';
 let secondOrg = '';
 
 before(async () => {
-	await server.db.execute(sql.raw(`create database ${testDatabaseName}`));
-	database = createDatabase(testUrl.href);
-	await migrate(database.db, { migrationsFolder: './drizzle' });
+	database = await createTestDatabase();
 	const rows = await database.db
 		.insert(organizations)
 		.values([{ name: 'First' }, { name: 'Second' }])
@@ -31,9 +20,7 @@ before(async () => {
 });
 
 after(async () => {
-	await database?.close();
-	await server.db.execute(sql.raw(`drop database if exists ${testDatabaseName}`));
-	await server.close();
+	await database?.destroy();
 });
 
 function insert(values: Partial<typeof prospects.$inferInsert>) {

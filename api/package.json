@@ -13,6 +13,7 @@
 		"test": "node --test test/*.test.ts",
 		"db:generate": "drizzle-kit generate",
 		"db:migrate": "node --env-file-if-exists=../.env src/db/migrate.ts",
+		"account:create": "node --env-file-if-exists=../.env src/scripts/create-account.ts",
 		"test:db": "node --env-file-if-exists=../.env --test test/db/*.test.ts",
 		"format": "prettier --write .",
 		"format:check": "prettier --check ."

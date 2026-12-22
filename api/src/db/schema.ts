@@ -5,6 +5,7 @@ import {
 	date,
 	pgEnum,
 	pgTable,
+	primaryKey,
 	text,
 	timestamp,
 	uniqueIndex,
@@ -74,4 +75,30 @@ export const prospects = pgTable(
 			sql`coalesce(${table.handleKey}, ${table.phoneKey}, ${table.emailKey}) is not null`,
 		),
 	],
+);
+
+export const users = pgTable(
+	'users',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		name: text('name').notNull(),
+		email: text('email').notNull(),
+		passwordHash: text('password_hash').notNull(),
+		createdAt: createdAt(),
+	},
+	(table) => [uniqueIndex('users_email_unique').on(sql`lower(${table.email})`)],
+);
+
+export const memberships = pgTable(
+	'memberships',
+	{
+		userId: uuid('user_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' }),
+		organizationId: uuid('organization_id')
+			.notNull()
+			.references(() => organizations.id, { onDelete: 'cascade' }),
+		createdAt: createdAt(),
+	},
+	(table) => [primaryKey({ columns: [table.userId, table.organizationId] })],
 );
