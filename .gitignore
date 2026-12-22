@@ -1,0 +1,7 @@
+# Private business context
+BUSINESS_PLAN.md
+
+# Secrets
+.env*
+
+.DS_Store
