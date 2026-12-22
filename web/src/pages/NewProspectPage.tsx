@@ -34,17 +34,23 @@ export function NewProspectPage() {
 
 	function submit(event: SubmitEvent<HTMLFormElement>) {
 		event.preventDefault();
-		if (exact) return;
+		if (exact) {
+			return;
+		}
 		const trimmed = Object.fromEntries(
 			Object.entries(form).map(([k, v]) => [k, v.trim()]),
 		) as typeof empty;
 		const { note, ...details } = trimmed;
-		if (!details.name) return setError('Enter a name.');
+		if (!details.name) {
+			return setError('Enter a name.');
+		}
 		if (!details.handle && !details.phone && !details.email) {
 			return setError('Add a handle, phone number or email.');
 		}
 		const id = addProspect({ ...details, stage });
-		if (note) addNote(id, note);
+		if (note) {
+			addNote(id, note);
+		}
 		navigate(`/prospects/${id}`, { replace: true });
 	}
 

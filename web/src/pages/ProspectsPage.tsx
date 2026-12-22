@@ -31,7 +31,6 @@ function ProspectRow({ prospect, today }: { prospect: Prospect; today: string })
 
 export function ProspectsPage() {
 	const prospects = useProspects();
-	// Filters live in the URL so they survive refresh and can be shared.
 	const [params, setParams] = useSearchParams();
 	const query = params.get('q') ?? '';
 	const stage = params.get('stage') ?? '';
@@ -41,8 +40,11 @@ export function ProspectsPage() {
 		setParams(
 			(current) => {
 				const next = new URLSearchParams(current);
-				if (value) next.set(key, value);
-				else next.delete(key);
+				if (value) {
+					next.set(key, value);
+				} else {
+					next.delete(key);
+				}
 				return next;
 			},
 			{ replace: true },

@@ -106,6 +106,23 @@ organizations, including instructors and gyms.
 - Obtain explicit approval before sending external messages.
 - Respect opt-outs and platform restrictions.
 
+## Code Readability
+
+- Write code that makes sense on its own, using clear names,
+  small focused functions, and straightforward control flow.
+- Prefer readable code over clever or compressed code.
+- Add comments only when necessary, such as to explain a reason,
+  constraint, or risk that the code cannot express.
+- Do not add comments that restate what the code does.
+- Always use braces for `if`, `else`, and loop bodies, with the body
+  on its own line, even for a single statement:
+
+  ```ts
+  if (res.headersSent) {
+    return next(err);
+  }
+  ```
+
 ## Backend Engineering
 
 - Prefer explicit, predictable business logic.

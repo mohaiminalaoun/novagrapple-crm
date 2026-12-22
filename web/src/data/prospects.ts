@@ -1,4 +1,4 @@
-// Synthetic sample data only. Replaced by API calls once the backend exists.
+// Synthetic sample data only.
 export const STAGES = ['New', 'Contacted', 'Replied', 'Interested', 'Won', 'Lost'] as const;
 
 export type Stage = (typeof STAGES)[number];

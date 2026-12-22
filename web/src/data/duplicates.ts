@@ -6,7 +6,6 @@ export interface ContactFields {
 	email: string;
 }
 
-/** "@Name", "name" and "https://instagram.com/name/" all compare equal. */
 export function normalizeHandle(value: string) {
 	return value
 		.trim()
@@ -18,7 +17,6 @@ export function normalizeHandle(value: string) {
 
 export const normalizeEmail = (value: string) => value.trim().toLowerCase();
 
-/** Digits only, ignoring a leading US country code. */
 export function normalizePhone(value: string) {
 	const digits = value.replace(/\D/g, '');
 	return digits.length === 11 && digits.startsWith('1') ? digits.slice(1) : digits;

@@ -34,7 +34,9 @@ export function ProspectDetailPage() {
 
 	function submitNote(event: FormEvent) {
 		event.preventDefault();
-		if (!draft.trim()) return;
+		if (!draft.trim()) {
+			return;
+		}
 		addNote(prospect!.id, draft.trim());
 		setDraft('');
 	}

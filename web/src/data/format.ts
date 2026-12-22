@@ -4,7 +4,9 @@ const dateFormat = new Intl.DateTimeFormat('en-US', {
 });
 
 export function followUpLabel(date: string, today: string) {
-	if (date === today) return 'Today';
+	if (date === today) {
+		return 'Today';
+	}
 	const label = dateFormat.format(new Date(`${date}T00:00:00`));
 	return date < today ? `Overdue · ${label}` : label;
 }
