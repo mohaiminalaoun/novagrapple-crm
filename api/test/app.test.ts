@@ -17,7 +17,11 @@ const authService = {
 	logOut: async () => {},
 };
 
-const server = createApp({ checkDatabase, authService }).listen(0, '127.0.0.1');
+const prospectRepository = {
+	listProspects: async () => ({ prospects: [], nextCursor: undefined }),
+};
+
+const server = createApp({ checkDatabase, authService, prospectRepository }).listen(0, '127.0.0.1');
 let base = '';
 
 before(async () => {

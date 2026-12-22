@@ -8,6 +8,7 @@ import {
 	primaryKey,
 	text,
 	timestamp,
+	index,
 	uniqueIndex,
 	uuid,
 } from 'drizzle-orm/pg-core';
@@ -66,6 +67,7 @@ export const prospects = pgTable(
 			.$onUpdate(() => new Date()),
 	},
 	(table) => [
+		index('prospects_org_created_index').on(table.organizationId, table.createdAt, table.id),
 		uniqueIndex('prospects_org_handle_unique').on(table.organizationId, table.handleKey),
 		uniqueIndex('prospects_org_phone_unique').on(table.organizationId, table.phoneKey),
 		uniqueIndex('prospects_org_email_unique').on(table.organizationId, table.emailKey),

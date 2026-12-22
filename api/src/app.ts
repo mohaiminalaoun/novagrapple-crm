@@ -2,13 +2,16 @@ import cookieParser from 'cookie-parser';
 import express, { type ErrorRequestHandler } from 'express';
 import { createAuthRouter } from './modules/auth/auth.routes.ts';
 import type { AuthService } from './modules/auth/auth.service.ts';
+import type { ProspectRepository } from './modules/prospects/prospects.repository.ts';
+import { createProspectRouter } from './modules/prospects/prospects.routes.ts';
 
 type AppDependencies = {
 	checkDatabase: () => Promise<void>;
 	authService: AuthService;
+	prospectRepository: ProspectRepository;
 };
 
-export function createApp({ checkDatabase, authService }: AppDependencies) {
+export function createApp({ checkDatabase, authService, prospectRepository }: AppDependencies) {
 	const app = express();
 	app.disable('x-powered-by');
 	app.use(express.json({ limit: '100kb' }));
@@ -29,6 +32,7 @@ export function createApp({ checkDatabase, authService }: AppDependencies) {
 	});
 
 	app.use('/auth', createAuthRouter(authService));
+	app.use('/prospects', createProspectRouter(authService, prospectRepository));
 
 	app.use((_req, res) => {
 		res.status(404).json({ error: 'Not found' });
