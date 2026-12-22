@@ -11,6 +11,9 @@
 		"start": "node --env-file-if-exists=../.env dist/server.js",
 		"typecheck": "tsc --noEmit -p tsconfig.check.json",
 		"test": "node --test test/*.test.ts",
+		"db:generate": "drizzle-kit generate",
+		"db:migrate": "node --env-file-if-exists=../.env src/db/migrate.ts",
+		"test:db": "node --env-file-if-exists=../.env --test test/db/*.test.ts",
 		"format": "prettier --write .",
 		"format:check": "prettier --check ."
 	},
@@ -24,6 +27,7 @@
 		"@types/express": "^5.0.6",
 		"@types/node": "^22.20.8",
 		"@types/pg": "^8.23.1",
+		"drizzle-kit": "^0.31.11",
 		"prettier": "^3.10.3",
 		"typescript": "^7.1.2"
 	}

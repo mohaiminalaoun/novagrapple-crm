@@ -1,0 +1,77 @@
+import { sql } from 'drizzle-orm';
+import {
+	boolean,
+	check,
+	date,
+	pgEnum,
+	pgTable,
+	text,
+	timestamp,
+	uniqueIndex,
+	uuid,
+} from 'drizzle-orm/pg-core';
+
+// These rules must stay in step with web/src/data/duplicates.ts.
+const HANDLE_KEY = String.raw`nullif(regexp_replace(regexp_replace(regexp_replace(
+	lower(btrim(handle)),
+	'^(https?://)?(www\.)?instagram\.com/', ''),
+	'[/?#].*$', ''),
+	'^@+', ''), '')`;
+const EMAIL_KEY = String.raw`nullif(lower(btrim(email)), '')`;
+const PHONE_KEY = String.raw`nullif(regexp_replace(
+	regexp_replace(phone, '[^0-9]', '', 'g'),
+	'^1([0-9]{10})$', '\1'), '')`;
+
+export const prospectStage = pgEnum('prospect_stage', [
+	'new',
+	'contacted',
+	'replied',
+	'interested',
+	'won',
+	'lost',
+]);
+
+const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow();
+
+export const organizations = pgTable('organizations', {
+	id: uuid('id').primaryKey().defaultRandom(),
+	name: text('name').notNull(),
+	createdAt: createdAt(),
+});
+
+export const prospects = pgTable(
+	'prospects',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		organizationId: uuid('organization_id')
+			.notNull()
+			.references(() => organizations.id),
+		name: text('name').notNull(),
+		handle: text('handle'),
+		phone: text('phone'),
+		email: text('email'),
+		handleKey: text('handle_key').generatedAlwaysAs(sql.raw(HANDLE_KEY)),
+		phoneKey: text('phone_key').generatedAlwaysAs(sql.raw(PHONE_KEY)),
+		emailKey: text('email_key').generatedAlwaysAs(sql.raw(EMAIL_KEY)),
+		gym: text('gym'),
+		city: text('city'),
+		stage: prospectStage('stage').notNull().default('new'),
+		followUpOn: date('follow_up_on'),
+		doNotContact: boolean('do_not_contact').notNull().default(false),
+		createdAt: createdAt(),
+		updatedAt: timestamp('updated_at', { withTimezone: true })
+			.notNull()
+			.defaultNow()
+			.$onUpdate(() => new Date()),
+	},
+	(table) => [
+		uniqueIndex('prospects_org_handle_unique').on(table.organizationId, table.handleKey),
+		uniqueIndex('prospects_org_phone_unique').on(table.organizationId, table.phoneKey),
+		uniqueIndex('prospects_org_email_unique').on(table.organizationId, table.emailKey),
+		check('prospects_name_not_blank', sql`btrim(${table.name}) <> ''`),
+		check(
+			'prospects_has_contact',
+			sql`coalesce(${table.handleKey}, ${table.phoneKey}, ${table.emailKey}) is not null`,
+		),
+	],
+);
