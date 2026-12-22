@@ -13,12 +13,16 @@ database
 		console.error('Database unreachable:', error.cause?.message ?? error.message),
 	);
 
-const server = createApp().listen(config.PORT, config.HOST, (error) => {
-	if (error) {
-		throw error;
-	}
-	console.log(`API listening on http://${config.HOST}:${config.PORT}`);
-});
+const server = createApp({ checkDatabase: database.checkConnection }).listen(
+	config.PORT,
+	config.HOST,
+	(error) => {
+		if (error) {
+			throw error;
+		}
+		console.log(`API listening on http://${config.HOST}:${config.PORT}`);
+	},
+);
 
 function shutdown() {
 	server.close(async () => {

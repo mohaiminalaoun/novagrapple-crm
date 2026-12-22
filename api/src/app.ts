@@ -1,6 +1,10 @@
 import express, { type ErrorRequestHandler } from 'express';
 
-export function createApp() {
+type AppDependencies = {
+	checkDatabase: () => Promise<void>;
+};
+
+export function createApp({ checkDatabase }: AppDependencies) {
 	const app = express();
 	app.disable('x-powered-by');
 	app.use(express.json({ limit: '100kb' }));
@@ -8,6 +12,15 @@ export function createApp() {
 	// No dependency checks: a database outage must not restart healthy processes.
 	app.get('/health/live', (_req, res) => {
 		res.json({ status: 'ok' });
+	});
+
+	app.get('/health/ready', async (_req, res) => {
+		try {
+			await checkDatabase();
+			res.json({ status: 'ok' });
+		} catch {
+			res.status(503).json({ status: 'unavailable' });
+		}
 	});
 
 	app.use((_req, res) => {

@@ -3,7 +3,15 @@ import type { AddressInfo } from 'node:net';
 import { after, before, test } from 'node:test';
 import { createApp } from '../src/app.ts';
 
-const server = createApp().listen(0, '127.0.0.1');
+let isDatabaseUp = true;
+
+async function checkDatabase() {
+	if (!isDatabaseUp) {
+		throw new Error('database down');
+	}
+}
+
+const server = createApp({ checkDatabase }).listen(0, '127.0.0.1');
 let base = '';
 
 before(async () => {
@@ -33,4 +41,15 @@ test('malformed JSON is a 400, not a 500', async () => {
 		body: '{bad',
 	});
 	assert.equal(res.status, 400);
+});
+
+test('readiness follows the database while liveness stays ok', async () => {
+	isDatabaseUp = false;
+	const ready = await fetch(`${base}/health/ready`);
+	assert.equal(ready.status, 503);
+	assert.deepEqual(await ready.json(), { status: 'unavailable' });
+	assert.equal((await fetch(`${base}/health/live`)).status, 200);
+
+	isDatabaseUp = true;
+	assert.equal((await fetch(`${base}/health/ready`)).status, 200);
 });
