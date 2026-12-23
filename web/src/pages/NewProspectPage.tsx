@@ -1,6 +1,9 @@
 import { useState, type SubmitEvent } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { useNavigate } from 'react-router';
 import { createProspect, CreateProspectError, SessionExpiredError } from '../api/prospects';
+import { Button } from '../components/Button';
+import { Field } from '../components/Field';
+import { PageHeader } from '../components/PageHeader';
 import { STAGES, type Stage } from '../data/prospects';
 
 const empty = {
@@ -62,14 +65,10 @@ export function NewProspectPage() {
 
 	return (
 		<>
-			<Link className="back" to="/prospects">
-				← Prospects
-			</Link>
-			<h1>New prospect</h1>
+			<PageHeader back={{ to: '/prospects', label: 'Prospects' }} title="New prospect" />
 
 			<form className="card" onSubmit={submit}>
-				<label>
-					Name
+				<Field label="Name">
 					<input
 						{...field('name')}
 						placeholder="Jordan Silva"
@@ -77,62 +76,58 @@ export function NewProspectPage() {
 						maxLength={120}
 						autoFocus
 					/>
-				</label>
+				</Field>
 				<fieldset>
 					<legend>Contact (at least one)</legend>
-					<label>
-						Instagram or other handle
+					<Field label="Instagram or other handle">
 						<input
 							{...field('handle')}
 							placeholder="@jordansilva.bjj"
 							maxLength={200}
 							autoCapitalize="none"
 						/>
-					</label>
-					<label>
-						Phone
+					</Field>
+					<Field label="Phone">
 						<input
 							{...field('phone')}
 							placeholder="(555) 010-0142"
 							type="tel"
 							maxLength={30}
 						/>
-					</label>
-					<label>
-						Email
+					</Field>
+					<Field label="Email">
 						<input
 							{...field('email')}
 							placeholder="jordan@example.com"
 							type="email"
 							maxLength={254}
 						/>
-					</label>
+					</Field>
 				</fieldset>
-				<label>
-					Gym
+				<Field label="Gym">
 					<input {...field('gym')} placeholder="Riverside Jiu-Jitsu" maxLength={120} />
-				</label>
-				<label>
-					City
+				</Field>
+				<Field label="City">
 					<input {...field('city')} placeholder="Austin, TX" maxLength={120} />
-				</label>
-				<label>
-					Stage
+				</Field>
+				<Field label="Stage">
 					<select value={stage} onChange={(e) => setStage(e.target.value as Stage)}>
 						{STAGES.map((s) => (
 							<option key={s}>{s}</option>
 						))}
 					</select>
-				</label>
+				</Field>
 				{error && (
 					<p className="due" role="alert">
 						{error}
 					</p>
 				)}
 
-				<button className="primary" type="submit" disabled={saving}>
-					{saving ? 'Saving...' : 'Save prospect'}
-				</button>
+				<div className="actions">
+					<Button variant="primary" type="submit" disabled={saving}>
+						{saving ? 'Saving...' : 'Save prospect'}
+					</Button>
+				</div>
 			</form>
 		</>
 	);
