@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { fetchProspect, SessionExpiredError } from '../api/prospects';
 import { Button, ButtonLink } from '../components/Button';
 import { LoadError } from '../components/LoadError';
@@ -62,14 +62,19 @@ export function ProspectDetailPage() {
 		return <PageHeader back={back} title="Prospect not found" />;
 	}
 
-	const { name, gym, city, handle, stage, followUp } = prospect;
+	const { name, gym, gymId, city, handle, stage, followUp } = prospect;
 	const dmUrl = instagramDmUrl(handle);
 	const closeForm = () => setOpenForm(undefined);
 
 	const details = (
 		<>
 			<StageTag stage={stage} />
-			<span>{[gym, city].filter(Boolean).join(', ')}</span>
+			{gymId && (
+				<Link className="link" to={`/gyms/${gymId}`}>
+					{gym}
+				</Link>
+			)}
+			{city && <span>{city}</span>}
 		</>
 	);
 	const actions = (

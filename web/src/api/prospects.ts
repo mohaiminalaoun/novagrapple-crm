@@ -7,6 +7,7 @@ type ApiProspect = {
 	id: string;
 	name: string;
 	gym: string | null;
+	gymId: string | null;
 	city: string | null;
 	handle: string | null;
 	phone: string | null;
@@ -23,17 +24,20 @@ export class SessionExpiredError extends Error {}
 
 export class CreateProspectError extends Error {}
 
-export type NewProspect = Omit<Prospect, 'id' | 'followUp' | 'notes'> & {
+export type NewProspect = Omit<Prospect, 'id' | 'gymId' | 'followUp' | 'notes'> & {
+	/** Set when an existing gym is meant; gym is then left empty. */
+	gymId?: string;
 	followUpOn?: string;
 	outreach?: NewOutreachEntry;
 };
 
 function toProspect(prospect: ApiProspect): ListedProspect {
-	const { id, name, gym, city, handle, phone, email, stage, followUpOn } = prospect;
+	const { id, name, gym, gymId, city, handle, phone, email, stage, followUpOn } = prospect;
 	return {
 		id,
 		name,
 		gym: gym ?? '',
+		gymId,
 		city: city ?? '',
 		handle: handle ?? '',
 		phone: phone ?? '',
@@ -43,10 +47,17 @@ function toProspect(prospect: ApiProspect): ListedProspect {
 	};
 }
 
-async function fetchPage(cursor: string | null, signal?: AbortSignal): Promise<ProspectPage> {
+async function fetchPage(
+	cursor: string | null,
+	signal?: AbortSignal,
+	gymId?: string,
+): Promise<ProspectPage> {
 	const query = new URLSearchParams({ limit: String(PAGE_SIZE) });
 	if (cursor) {
 		query.set('cursor', cursor);
+	}
+	if (gymId) {
+		query.set('gymId', gymId);
 	}
 	const response = await fetch(`/api/prospects?${query}`, { signal });
 	if (response.status === 401) {
@@ -74,11 +85,11 @@ export async function fetchProspect(id: string, signal?: AbortSignal) {
 }
 
 // Search, filters and the due list run in the browser, so they need every page.
-export async function fetchAllProspects(signal?: AbortSignal) {
+export async function fetchAllProspects(signal?: AbortSignal, gymId?: string) {
 	const prospects: ListedProspect[] = [];
 	let cursor: string | null = null;
 	while (true) {
-		const page: ProspectPage = await fetchPage(cursor, signal);
+		const page: ProspectPage = await fetchPage(cursor, signal, gymId);
 		prospects.push(...page.prospects.map(toProspect));
 		if (!page.nextCursor) {
 			return prospects;

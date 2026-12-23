@@ -12,6 +12,7 @@ const apiProspect = {
 	id: '1',
 	name: 'Alex Sample',
 	gym: null,
+	gymId: null,
 	city: null,
 	handle: '@example_alex',
 	phone: null,
@@ -47,6 +48,7 @@ test('every page is fetched by following the cursor', async () => {
 		id: '1',
 		name: 'Alex Sample',
 		gym: '',
+		gymId: null,
 		city: '',
 		handle: '@example_alex',
 		phone: '',
@@ -54,6 +56,18 @@ test('every page is fetched by following the cursor', async () => {
 		stage: 'Contacted',
 		followUp: '2026-01-31',
 	});
+});
+
+test('prospects can be limited to one gym', async () => {
+	const fetchMock = mock.method(globalThis, 'fetch', async () =>
+		Response.json({ prospects: [{ ...apiProspect, gymId: 'g1' }], nextCursor: null }),
+	);
+
+	const [prospect] = await fetchAllProspects(undefined, 'g1');
+
+	assert.equal(prospect!.gymId, 'g1');
+	const [url] = fetchMock.mock.calls[0].arguments as unknown as [string];
+	assert.equal(url, '/api/prospects?limit=100&gymId=g1');
 });
 
 test('an expired session and a server error are told apart', async () => {

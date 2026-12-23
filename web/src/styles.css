@@ -349,8 +349,15 @@ legend {
 	grid-template-columns: 1fr 1fr;
 	max-width: 760px;
 }
-.new-prospect > :is(:first-child, fieldset, .actions, .error) {
+.new-prospect > :is(:first-child, fieldset, .actions, .error, .gym-hint) {
 	grid-column: 1 / -1;
+}
+/* Sits just under the gym field; empty until a gym is typed. */
+.gym-hint {
+	margin-top: -12px;
+}
+.gym-hint:empty {
+	display: none;
 }
 
 /* Stage and follow-up */
@@ -532,8 +539,13 @@ tbody tr:hover {
 	h1 {
 		font-size: 2rem;
 	}
-	/* The logo already links to the prospect list. */
-	nav a,
+	/* Leaves room for the links; the name stays readable to screen readers. */
+	.home .wordmark {
+		font-size: 0;
+	}
+	nav button {
+		white-space: nowrap;
+	}
 	.wordmark small,
 	.city {
 		display: none;

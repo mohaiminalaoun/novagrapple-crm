@@ -25,6 +25,7 @@ export function Layout() {
 				</Link>
 				<nav aria-label="Main">
 					<NavLink to="/prospects">Prospects</NavLink>
+					<NavLink to="/gyms">Gyms</NavLink>
 					<button type="button" onClick={handleLogOut}>
 						{hasLogOutFailed ? 'Log out failed, retry' : 'Log out'}
 					</button>

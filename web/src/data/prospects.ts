@@ -22,6 +22,7 @@ export interface Prospect {
 	id: string;
 	name: string;
 	gym: string;
+	gymId: string | null;
 	city: string;
 	handle: string;
 	phone: string;
