@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { afterEach, mock, test } from 'node:test';
 import {
 	createProspect,
-	CreateProspectError,
+	SaveProspectError,
 	fetchAllProspects,
 	SessionExpiredError,
 	updateProspect,
@@ -137,7 +137,7 @@ test('a duplicate names the matching field', async () => {
 	);
 
 	await assert.rejects(createProspect(newProspect), (error) => {
-		assert(error instanceof CreateProspectError);
+		assert(error instanceof SaveProspectError);
 		assert.match(error.message, /this handle already exists/);
 		return true;
 	});
@@ -150,6 +150,7 @@ test('an update sends only the changed fields, and null clears the follow-up', a
 
 	await updateProspect('1', { stage: 'Lost' });
 	await updateProspect('1', { followUp: null });
+	await updateProspect('1', { phone: '', gymId: null });
 
 	const sent = fetchMock.mock.calls.map((call) => {
 		const [url, options] = call.arguments as unknown as [string, RequestInit];
@@ -158,5 +159,14 @@ test('an update sends only the changed fields, and null clears the follow-up', a
 	assert.deepEqual(sent, [
 		['/api/prospects/1', 'PATCH', { stage: 'lost' }],
 		['/api/prospects/1', 'PATCH', { followUpOn: null }],
+		['/api/prospects/1', 'PATCH', { phone: '', gymId: null }],
 	]);
+});
+
+test('an update that duplicates another prospect names the matching field', async () => {
+	mock.method(globalThis, 'fetch', async () =>
+		Response.json({ field: 'phone' }, { status: 409 }),
+	);
+
+	await assert.rejects(updateProspect('1', { phone: '1' }), /this phone already exists/);
 });

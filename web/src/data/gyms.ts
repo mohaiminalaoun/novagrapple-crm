@@ -22,6 +22,27 @@ export function matchGym(gyms: Gym[], name: string, city: string): GymMatch {
 	return candidates[0] ? { status: 'existing', gym: candidates[0] } : { status: 'new' };
 }
 
+type SavedLink = { gymId: string | null; city: string };
+
+/**
+ * Finds the gym meant while editing a prospect. Their own gym stays unless the edit clearly
+ * points to another one, because a prospect's city can differ from their gym's.
+ */
+export function matchEditedGym(
+	gyms: Gym[],
+	saved: SavedLink,
+	name: string,
+	city: string,
+): GymMatch {
+	const current = gyms.find((gym) => gym.id === saved.gymId);
+	if (!current || normalize(current.name) !== normalize(name)) {
+		return matchGym(gyms, name, city);
+	}
+	const match = matchGym(gyms, name, city);
+	const isMove = !isSameCity(city, saved.city) && match.status === 'existing';
+	return isMove ? match : { status: 'existing', gym: current };
+}
+
 /** Each city once, however it was capitalized, in alphabetical order. */
 export function gymCities(gyms: Gym[]) {
 	const cities = new Map<string, string>();

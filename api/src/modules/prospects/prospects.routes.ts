@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { Router, type Response } from 'express';
 import { z } from 'zod';
 import { requireAuth } from '../auth/auth.middleware.ts';
 import type { AuthService } from '../auth/auth.service.ts';
@@ -8,38 +8,54 @@ import { encodeCursor } from '../shared/cursor.ts';
 import { followUpOnSchema } from '../shared/followUp.ts';
 import { listQuerySchema } from '../shared/pagination.ts';
 import { optionalText, text } from '../shared/text.ts';
-import type { ProspectRepository } from './prospects.repository.ts';
+import type { ProspectRejection, ProspectRepository } from './prospects.repository.ts';
 
 const prospectListQuerySchema = listQuerySchema.extend({ gymId: z.uuid().optional() });
 
 // Fields not listed here, such as organizationId, are dropped from the input.
-const createBodySchema = z
-	.object({
-		name: text.min(1),
-		handle: optionalText,
-		phone: optionalText.refine((value) => !value || /\d/.test(value)),
-		email: optionalText.refine((value) => !value || z.email().safeParse(value).success),
-		// Either an existing gym or a typed name, which is matched or created with the city.
-		gymId: z.uuid().optional(),
-		gym: optionalText,
-		city: optionalText,
-		stage: z.enum(prospectStage.enumValues).optional(),
-		followUpOn: followUpOnSchema.optional(),
-		outreach: newEntrySchema.optional(),
-	})
+const prospectSchema = z.object({
+	name: text.min(1),
+	handle: optionalText,
+	phone: optionalText.refine((value) => !value || /\d/.test(value)),
+	email: optionalText.refine((value) => !value || z.email().safeParse(value).success),
+	// Either an existing gym or a typed name, which is matched or created with the city.
+	gymId: z.uuid().nullish(),
+	gym: optionalText,
+	city: optionalText,
+	stage: z.enum(prospectStage.enumValues).optional(),
+	followUpOn: followUpOnSchema.optional(),
+});
+
+const createBodySchema = prospectSchema
+	.extend({ outreach: newEntrySchema.optional() })
 	.refine(({ handle, phone, email }) => handle || phone || email)
 	.refine(({ gymId, gym }) => !(gymId && gym), { path: ['gym'] });
 
-const updateBodySchema = z
-	.object({
-		stage: z.enum(prospectStage.enumValues).optional(),
-		followUpOn: followUpOnSchema.optional(),
-	})
-	.refine(({ stage, followUpOn }) => stage !== undefined || followUpOn !== undefined);
+const updateBodySchema = prospectSchema
+	.partial()
+	.refine((changes) => Object.values(changes).some((value) => value !== undefined))
+	.refine(({ gymId, gym }) => !(gymId && gym))
+	// Without the city, a typed gym could be matched or created in the wrong place.
+	.refine(({ gym, city }) => !gym || city !== undefined);
 
 const INVALID_PROSPECT = 'A name and a valid handle, phone or email are required';
 const INVALID_OUTREACH = 'Invalid outreach entry';
 const INVALID_GYM = 'Gym not found';
+
+function sendRejection(res: Response, rejection: ProspectRejection) {
+	switch (rejection.status) {
+		// The schema can accept a contact that the database normalizes to nothing, such as "@".
+		case 'no-contact':
+			res.status(400).json({ error: INVALID_PROSPECT });
+			break;
+		case 'unknown-gym':
+			res.status(400).json({ error: INVALID_GYM });
+			break;
+		case 'duplicate':
+			res.status(409).json({ error: 'Prospect already exists', field: rejection.field });
+			break;
+	}
+}
 
 export function createProspectRouter(
 	authService: AuthService,
@@ -85,22 +101,27 @@ export function createProspectRouter(
 	router.patch('/:id', async (req, res) => {
 		const body = updateBodySchema.safeParse(req.body);
 		if (!body.success) {
-			res.status(400).json({ error: 'A valid stage or follow-up date is required' });
+			res.status(400).json({ error: 'Invalid prospect changes' });
 			return;
 		}
 
 		const id = z.uuid().safeParse(req.params.id);
 		const { organizationId } = res.locals.auth;
-		const prospect = id.success
+		const result = id.success
 			? await prospectRepository.updateProspect(organizationId, id.data, body.data)
 			: undefined;
-		if (!prospect) {
+		if (!result) {
 			res.status(404).json({ error: 'Prospect not found' });
 			return;
 		}
 
+		if (result.status !== 'saved') {
+			sendRejection(res, result);
+			return;
+		}
+
 		res.set('Cache-Control', 'no-store');
-		res.json({ prospect });
+		res.json({ prospect: result.prospect });
 	});
 
 	// Runs for POST /prospects, after requireAuth.
@@ -132,23 +153,10 @@ export function createProspectRouter(
 			outreach && { ...outreach, loggedBy: userId },
 		);
 
-		// The schema can accept a contact that the database normalizes to nothing, such as "@".
-		// No usable contact?
-		if (result.status === 'no-contact') {
-			// Answer 400
-			res.status(400).json({ error: INVALID_PROSPECT });
-			// and stop.
-			return;
-		}
-		// The gym is missing, or belongs to another organization?
-		if (result.status === 'unknown-gym') {
-			res.status(400).json({ error: INVALID_GYM });
-			return;
-		}
-		// Already exists?
-		if (result.status === 'duplicate') {
-			// Answer 409 Conflict, naming the field
-			res.status(409).json({ error: 'Prospect already exists', field: result.field });
+		// No usable contact, an unknown gym or a duplicate?
+		if (result.status !== 'saved') {
+			// Answer with the reason
+			sendRejection(res, result);
 			// and stop.
 			return;
 		}
