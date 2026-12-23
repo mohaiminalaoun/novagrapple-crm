@@ -1,4 +1,5 @@
 import type { Prospect, Stage } from '../data/prospects';
+import type { NewOutreachEntry } from './outreach';
 
 export type ListedProspect = Omit<Prospect, 'notes'>;
 
@@ -22,7 +23,10 @@ export class SessionExpiredError extends Error {}
 
 export class CreateProspectError extends Error {}
 
-export type NewProspect = Omit<Prospect, 'id' | 'followUp' | 'notes'>;
+export type NewProspect = Omit<Prospect, 'id' | 'followUp' | 'notes'> & {
+	followUpOn?: string;
+	outreach?: NewOutreachEntry;
+};
 
 function toProspect(prospect: ApiProspect): ListedProspect {
 	const { id, name, gym, city, handle, phone, email, stage, followUpOn } = prospect;
@@ -97,6 +101,10 @@ export async function createProspect(details: NewProspect) {
 		throw new CreateProspectError(`A prospect with this ${field} already exists.`);
 	}
 	if (response.status === 400) {
+		const { error } = await response.json();
+		if (error === 'Invalid outreach entry') {
+			throw new CreateProspectError('Check the date of the message and try again.');
+		}
 		throw new CreateProspectError('Enter a name and a valid handle, phone number or email.');
 	}
 	if (!response.ok) {

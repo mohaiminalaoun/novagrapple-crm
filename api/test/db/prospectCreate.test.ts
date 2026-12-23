@@ -3,7 +3,9 @@ import { randomBytes } from 'node:crypto';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { after, before, test } from 'node:test';
+import { eq } from 'drizzle-orm';
 import { createApp } from '../../src/app.ts';
+import { memberships, outreachEntries, users } from '../../src/db/schema.ts';
 import { createAccount } from '../../src/modules/auth/accounts.ts';
 import { createAuthRepository } from '../../src/modules/auth/auth.repository.ts';
 import { createAuthService } from '../../src/modules/auth/auth.service.ts';
@@ -141,4 +143,104 @@ test('a form post, which another site could send, is rejected', async () => {
 	});
 
 	assert.equal(res.status, 400);
+});
+
+async function findUser(email: string) {
+	const [user] = await database.db
+		.select({ userId: users.id, organizationId: memberships.organizationId })
+		.from(users)
+		.innerJoin(memberships, eq(memberships.userId, users.id))
+		.where(eq(users.email, email));
+	return user!;
+}
+
+const sent = { channel: 'instagram', direction: 'sent' } as const;
+
+test('a prospect and its first message are saved together', async () => {
+	const author = await findUser('first@example.com');
+	const outsider = await findUser('second@example.com');
+
+	const { status, body } = await create(firstCookie, {
+		name: 'With message',
+		handle: 'with_message',
+		stage: 'contacted',
+		followUpOn: '2026-12-30',
+		outreach: {
+			...sent,
+			occurredAt: '2026-01-02T12:00:00Z',
+			message: '  Hello there  ',
+			note: '',
+			loggedBy: outsider.userId,
+			organizationId: outsider.organizationId,
+		},
+	});
+
+	assert.equal(status, 201);
+	assert.equal(body.prospect.stage, 'contacted');
+	assert.equal(body.prospect.followUpOn, '2026-12-30');
+	const entries = await database.db
+		.select()
+		.from(outreachEntries)
+		.where(eq(outreachEntries.prospectId, body.prospect.id));
+	assert.equal(entries.length, 1);
+	assert.equal(entries[0]!.message, 'Hello there');
+	assert.equal(entries[0]!.note, null);
+	assert.equal(entries[0]!.occurredAt.toISOString(), '2026-01-02T12:00:00.000Z');
+	assert.equal(entries[0]!.loggedBy, author.userId);
+	assert.equal(entries[0]!.organizationId, author.organizationId);
+});
+
+test('an invalid message or follow-up date saves no prospect', async () => {
+	const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+	const name = 'Invalid extras';
+
+	for (const outreach of [
+		{ direction: 'sent' },
+		{ ...sent, channel: 'pigeon' },
+		{ ...sent, occurredAt: tomorrow },
+		{ ...sent, message: 'a'.repeat(5001) },
+	]) {
+		const { status, body } = await create(firstCookie, {
+			name,
+			handle: 'invalid_extras',
+			outreach,
+		});
+		assert.equal(status, 400);
+		assert.equal(body.error, 'Invalid outreach entry');
+	}
+	const badDate = { name, handle: 'invalid_extras', followUpOn: '2026-02-30' };
+	assert.equal((await create(firstCookie, badDate)).status, 400);
+
+	assert.ok(!(await listNames(firstCookie)).includes(name));
+});
+
+test('a duplicate prospect does not save its message', async () => {
+	const details = { name: 'Repeat', handle: 'repeat_with_message' };
+	assert.equal((await create(firstCookie, details)).status, 201);
+	const message = 'Must not be saved';
+
+	const repeat = await create(firstCookie, { ...details, outreach: { ...sent, message } });
+
+	assert.equal(repeat.status, 409);
+	assert.equal(repeat.body.field, 'handle');
+	const entries = await database.db
+		.select()
+		.from(outreachEntries)
+		.where(eq(outreachEntries.message, message));
+	assert.equal(entries.length, 0);
+});
+
+test('a failed message insert rolls back the prospect', async () => {
+	const { organizationId } = await findUser('first@example.com');
+	const unknownUserId = '00000000-0000-4000-8000-000000000000';
+
+	await assert.rejects(
+		createProspectRepository(database.db).createProspect(
+			organizationId,
+			{ name: 'Rolled back', handle: 'rolled_back' },
+			{ ...sent, loggedBy: unknownUserId },
+		),
+	);
+
+	assert.ok(!(await listNames(firstCookie)).includes('Rolled back'));
 });

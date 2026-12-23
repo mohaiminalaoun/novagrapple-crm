@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { requireAuth } from '../auth/auth.middleware.ts';
 import type { AuthService } from '../auth/auth.service.ts';
 import { prospectStage } from '../../db/schema.ts';
+import { newEntrySchema } from '../outreach/newEntry.ts';
 import { encodeCursor } from '../shared/cursor.ts';
 import { followUpOnSchema } from '../shared/followUp.ts';
 import { listQuerySchema } from '../shared/pagination.ts';
@@ -27,6 +28,8 @@ const createBodySchema = z
 		gym: optionalText,
 		city: optionalText,
 		stage: z.enum(prospectStage.enumValues).optional(),
+		followUpOn: followUpOnSchema.optional(),
+		outreach: newEntrySchema.optional(),
 	})
 	.refine(({ handle, phone, email }) => handle || phone || email);
 
@@ -38,6 +41,7 @@ const updateBodySchema = z
 	.refine(({ stage, followUpOn }) => stage !== undefined || followUpOn !== undefined);
 
 const INVALID_PROSPECT = 'A name and a valid handle, phone or email are required';
+const INVALID_OUTREACH = 'Invalid outreach entry';
 
 export function createProspectRouter(
 	authService: AuthService,
@@ -108,17 +112,27 @@ export function createProspectRouter(
 		const parsed = createBodySchema.safeParse(req.body);
 		// If it failed the check,
 		if (!parsed.success) {
+			const onlyOutreachIsInvalid = parsed.error.issues.every(
+				({ path }) => path[0] === 'outreach',
+			);
 			// answer 400 Bad Request
-			res.status(400).json({ error: INVALID_PROSPECT });
+			res.status(400).json({
+				error: onlyOutreachIsInvalid ? INVALID_OUTREACH : INVALID_PROSPECT,
+			});
 			// and stop here.
 			return;
 		}
 
 		// From the session, never the request, so users cannot write into another organization.
-		// Read the logged-in user's organization.
-		const { organizationId } = res.locals.auth;
-		// Ask the repository to save the prospect.
-		const result = await prospectRepository.createProspect(organizationId, parsed.data);
+		// Read the logged-in user and their organization.
+		const { organizationId, userId } = res.locals.auth;
+		const { outreach, ...details } = parsed.data;
+		// Ask the repository to save the prospect, with its first outreach entry if there is one.
+		const result = await prospectRepository.createProspect(
+			organizationId,
+			details,
+			outreach && { ...outreach, loggedBy: userId },
+		);
 
 		// The schema can accept a contact that the database normalizes to nothing, such as "@".
 		// No usable contact?
