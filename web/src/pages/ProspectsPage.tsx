@@ -1,9 +1,10 @@
-import { Link, useSearchParams } from 'react-router';
+import { useEffect, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router';
+import { fetchAllProspects, SessionExpiredError, type ListedProspect } from '../api/prospects';
 import { followUpLabel } from '../data/format';
-import { localDate, STAGES, type Prospect } from '../data/prospects';
-import { useProspects } from '../data/store';
+import { localDate, STAGES } from '../data/prospects';
 
-function ProspectRow({ prospect, today }: { prospect: Prospect; today: string }) {
+function ProspectRow({ prospect, today }: { prospect: ListedProspect; today: string }) {
 	const { id, name, gym, city, handle, phone, email, stage, followUp } = prospect;
 	return (
 		<li>
@@ -29,8 +30,36 @@ function ProspectRow({ prospect, today }: { prospect: Prospect; today: string })
 	);
 }
 
+function useAllProspects() {
+	const navigate = useNavigate();
+	const [prospects, setProspects] = useState<ListedProspect[]>();
+	const [failed, setFailed] = useState(false);
+	const [attempt, setAttempt] = useState(0);
+
+	useEffect(() => {
+		const controller = new AbortController();
+		setFailed(false);
+		fetchAllProspects(controller.signal)
+			.then(setProspects)
+			.catch((error) => {
+				if (controller.signal.aborted) {
+					return;
+				}
+				if (error instanceof SessionExpiredError) {
+					navigate('/login', { replace: true });
+					return;
+				}
+				setFailed(true);
+			});
+		return () => controller.abort();
+		// navigate changes identity on every URL change, which would refetch on each keystroke.
+	}, [attempt]);
+
+	return { prospects, failed, retry: () => setAttempt((current) => current + 1) };
+}
+
 export function ProspectsPage() {
-	const prospects = useProspects();
+	const { prospects, failed, retry } = useAllProspects();
 	const [params, setParams] = useSearchParams();
 	const query = params.get('q') ?? '';
 	const stage = params.get('stage') ?? '';
@@ -49,6 +78,20 @@ export function ProspectsPage() {
 			},
 			{ replace: true },
 		);
+	}
+
+	if (failed) {
+		return (
+			<div className="status" role="alert">
+				<p>Could not load prospects.</p>
+				<button type="button" onClick={retry}>
+					Try again
+				</button>
+			</div>
+		);
+	}
+	if (!prospects) {
+		return <p className="status">Loading...</p>;
 	}
 
 	const due = prospects
@@ -72,8 +115,6 @@ export function ProspectsPage() {
 					New prospect
 				</Link>
 			</div>
-			<p className="note">Sample data. Nothing here is saved or sent.</p>
-
 			<section className="card" aria-labelledby="due-heading">
 				<h2 id="due-heading">Follow-ups due ({due.length})</h2>
 				{due.length ? (
@@ -115,7 +156,11 @@ export function ProspectsPage() {
 						))}
 					</ul>
 				) : (
-					<p className="empty">No prospects match these filters.</p>
+					<p className="empty">
+						{prospects.length
+							? 'No prospects match these filters.'
+							: 'No prospects yet.'}
+					</p>
 				)}
 			</section>
 		</>
