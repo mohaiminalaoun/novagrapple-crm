@@ -2,7 +2,13 @@
 const INSTAGRAM_HANDLE =
 	/^(?:(?:https?:\/\/)?(?:www\.)?instagram\.com\/|@)?([a-z0-9._]{1,30})\/?(?:\?.*)?$/i;
 
-export function instagramDmUrl(handle: string) {
-	const username = INSTAGRAM_HANDLE.exec(handle.trim())?.[1];
-	return username ? `https://ig.me/m/${username.toLowerCase()}` : null;
+export function instagramUsername(handle: string) {
+	return INSTAGRAM_HANDLE.exec(handle.trim())?.[1]?.toLowerCase() ?? null;
 }
+
+export function instagramDmUrl(handle: string) {
+	const username = instagramUsername(handle);
+	return username && `https://ig.me/m/${username}`;
+}
+
+export const instagramProfileUrl = (username: string) => `https://www.instagram.com/${username}/`;

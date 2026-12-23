@@ -3,13 +3,16 @@ import { useNavigate } from 'react-router';
 import { SessionExpiredError, updateProspect } from '../api/prospects';
 import { Button } from '../components/Button';
 import { Field } from '../components/Field';
-import { STAGES, type Stage } from '../data/prospects';
+import { FormError } from '../components/FormError';
+import { StageField } from '../components/StageField';
+import type { Stage } from '../data/prospects';
 import { closesLead } from '../data/standing';
 
 type StandingFormProps = {
 	prospectId: string;
 	stage: Stage;
 	followUp: string | null;
+	focusOn: 'stage' | 'followUp';
 	onSaved: () => void;
 	onCancel: () => void;
 };
@@ -18,6 +21,7 @@ export function StandingForm({
 	prospectId,
 	stage,
 	followUp,
+	focusOn,
 	onSaved,
 	onCancel,
 }: StandingFormProps) {
@@ -54,26 +58,17 @@ export function StandingForm({
 	}
 
 	return (
-		<form className="card" aria-label="Change stage or follow-up" onSubmit={submit}>
-			<Field label="Stage">
-				<select value={nextStage} onChange={(e) => setNextStage(e.target.value as Stage)}>
-					{STAGES.map((option) => (
-						<option key={option}>{option}</option>
-					))}
-				</select>
-			</Field>
+		<form className="form" aria-label="Change stage or follow-up" onSubmit={submit}>
+			<StageField autoFocus={focusOn === 'stage'} value={nextStage} onChange={setNextStage} />
 			<Field label="Next follow-up">
 				<input
 					type="date"
+					autoFocus={focusOn === 'followUp'}
 					value={nextFollowUp}
 					onChange={(e) => setChosenFollowUp(e.target.value)}
 				/>
 			</Field>
-			{error && (
-				<p className="due" role="alert">
-					{error}
-				</p>
-			)}
+			<FormError message={error} />
 			<div className="actions">
 				<Button
 					variant="primary"

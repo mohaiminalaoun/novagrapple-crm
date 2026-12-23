@@ -3,8 +3,10 @@ import { useNavigate } from 'react-router';
 import { createProspect, CreateProspectError, SessionExpiredError } from '../api/prospects';
 import { Button } from '../components/Button';
 import { Field } from '../components/Field';
+import { FormError } from '../components/FormError';
 import { PageHeader } from '../components/PageHeader';
-import { STAGES, type Stage } from '../data/prospects';
+import { StageField } from '../components/StageField';
+import type { Stage } from '../data/prospects';
 
 const empty = {
 	name: '',
@@ -65,9 +67,12 @@ export function NewProspectPage() {
 
 	return (
 		<>
-			<PageHeader back={{ to: '/prospects', label: 'Prospects' }} title="New prospect" />
+			<PageHeader
+				back={{ to: '/prospects', label: 'Back to prospects' }}
+				title="New prospect"
+			/>
 
-			<form className="card" onSubmit={submit}>
+			<form className="card form new-prospect" onSubmit={submit}>
 				<Field label="Name">
 					<input
 						{...field('name')}
@@ -110,18 +115,8 @@ export function NewProspectPage() {
 				<Field label="City">
 					<input {...field('city')} placeholder="Austin, TX" maxLength={120} />
 				</Field>
-				<Field label="Stage">
-					<select value={stage} onChange={(e) => setStage(e.target.value as Stage)}>
-						{STAGES.map((s) => (
-							<option key={s}>{s}</option>
-						))}
-					</select>
-				</Field>
-				{error && (
-					<p className="due" role="alert">
-						{error}
-					</p>
-				)}
+				<StageField value={stage} onChange={setStage} />
+				<FormError message={error} />
 
 				<div className="actions">
 					<Button variant="primary" type="submit" disabled={saving}>

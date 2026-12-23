@@ -1,5 +1,6 @@
 type ChoiceGroupProps<Value extends string> = {
 	label: string;
+	hideLabel?: boolean;
 	options: Record<Value, string>;
 	value: Value;
 	onChange: (value: Value) => void;
@@ -7,13 +8,14 @@ type ChoiceGroupProps<Value extends string> = {
 
 export function ChoiceGroup<Value extends string>({
 	label,
+	hideLabel,
 	options,
 	value,
 	onChange,
 }: ChoiceGroupProps<Value>) {
 	return (
 		<fieldset className="choice-group">
-			<legend>{label}</legend>
+			<legend className={hideLabel ? 'visually-hidden' : undefined}>{label}</legend>
 			<div className="choices">
 				{(Object.keys(options) as Value[]).map((option) => (
 					<button

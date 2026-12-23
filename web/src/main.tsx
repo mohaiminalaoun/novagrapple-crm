@@ -8,6 +8,7 @@ import { LoginPage } from './pages/LoginPage';
 import { NewProspectPage } from './pages/NewProspectPage';
 import { ProspectDetailPage } from './pages/ProspectDetailPage';
 import { ProspectsPage } from './pages/ProspectsPage';
+import './palette.css';
 import './styles.css';
 
 async function requireUser() {

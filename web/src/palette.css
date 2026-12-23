@@ -1,0 +1,50 @@
+/*
+ * NovaGrapple colour roles, copied from Prime/react-frontend/src/styles/appPalette.css.
+ * This is the only file that holds colour values. Both blocks must set the same roles.
+ * An element marked data-palette="dark" (top bar, login photo) stays dark in either palette.
+ * Dark is the default. Light must come second: it has the same specificity as :root.
+ */
+:root,
+[data-palette='dark'] {
+	color-scheme: dark;
+	--ng-bg: #0a0a08;
+	--ng-raised: #161616;
+	--ng-raised-hover: #1f1f1f;
+	--ng-panel: rgb(245 242 234 / 7%);
+	--ng-ink: #f5f2ea;
+	--ng-ink-secondary: #b8b2a3;
+	--ng-ink-muted: #857f76;
+	--ng-accent: #d4af78;
+	--ng-accent-hover: #ecd2a6;
+	--ng-accent-subtle: rgb(212 175 120 / 12%);
+	--ng-accent-text: #d4af78;
+	--ng-on-accent: #0a0a08;
+	--ng-focus: #d4af78;
+	--ng-border: rgb(184 154 90 / 25%);
+	--ng-border-control: #857f76;
+	--ng-danger: #d16a5c;
+	--ng-danger-subtle: rgb(196 87 74 / 12%);
+	--ng-success: #7fb685;
+}
+
+[data-palette='light'] {
+	color-scheme: light;
+	--ng-bg: #f4f2ed;
+	--ng-raised: #ffffff;
+	--ng-raised-hover: #efeadf;
+	--ng-panel: rgb(28 26 22 / 7%);
+	--ng-ink: #1c1a16;
+	--ng-ink-secondary: #4a463e;
+	--ng-ink-muted: #6b665d;
+	--ng-accent: #a8894a;
+	--ng-accent-hover: #c4a668;
+	--ng-accent-subtle: rgb(168 137 74 / 20%);
+	--ng-accent-text: #745a22;
+	--ng-on-accent: #1c1a16;
+	--ng-focus: #7a5f24;
+	--ng-border: rgb(28 26 22 / 12%);
+	--ng-border-control: #8a857b;
+	--ng-danger: #b3402f;
+	--ng-danger-subtle: rgb(179 64 47 / 12%);
+	--ng-success: #2f6b34;
+}
