@@ -2,32 +2,22 @@ import { useEffect, useState, type SubmitEvent } from 'react';
 import { useNavigate } from 'react-router';
 import {
 	addOutreach,
-	CHANNELS,
 	fetchOutreach,
 	type Channel,
-	type Direction,
 	type OutreachEntry,
 	type OutreachPage,
 } from '../api/outreach';
 import { SessionExpiredError } from '../api/prospects';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
-import { ChoiceGroup } from '../components/ChoiceGroup';
 import { Field } from '../components/Field';
 import { FormError } from '../components/FormError';
 import { LoadError } from '../components/LoadError';
+import { OutreachFields } from '../components/OutreachFields';
 import { StageField } from '../components/StageField';
-import { localDate, type Stage } from '../data/prospects';
+import { draftDate, emptyDraft, toNewEntry } from '../data/entryDraft';
+import type { Stage } from '../data/prospects';
 import { suggestFollowUp, suggestStage } from '../data/standing';
-
-const DIRECTIONS: Record<Direction, string> = {
-	sent: 'Sent by you',
-	received: 'Received from them',
-};
-
-const TIMINGS = { now: 'Now', earlier: 'Earlier' };
-
-type Timing = keyof typeof TIMINGS;
 
 const CONTACT_VERBS: Record<Channel, string> = {
 	instagram: 'messaged on Instagram',
@@ -107,28 +97,22 @@ type OutreachFormProps = Standing & {
 
 function OutreachForm({ prospectId, stage, followUp, onAdded, onCancel }: OutreachFormProps) {
 	const navigate = useNavigate();
-	const [channel, setChannel] = useState<Channel>('instagram');
-	const [direction, setDirection] = useState<Direction>('sent');
-	const [timing, setTiming] = useState<Timing>('now');
-	const [when, setWhen] = useState('');
-	const [message, setMessage] = useState('');
-	const [note, setNote] = useState('');
+	const [draft, setDraft] = useState(emptyDraft);
 	const [error, setError] = useState('');
 	const [saving, setSaving] = useState(false);
 	// Undefined until the user picks a value, so the suggestion can follow the other fields.
 	const [chosenStage, setChosenStage] = useState<Stage>();
 	const [chosenFollowUp, setChosenFollowUp] = useState<string>();
 
-	const nextStage = chosenStage ?? suggestStage(stage, direction);
+	const nextStage = chosenStage ?? suggestStage(stage, draft.direction);
 	const nextFollowUp =
 		chosenFollowUp ??
 		suggestFollowUp({
 			current: followUp,
-			direction,
+			direction: draft.direction,
 			currentStage: stage,
 			nextStage,
-			// The input's value starts with its local date.
-			occurredOn: timing === 'earlier' ? when.slice(0, 10) : localDate(),
+			occurredOn: draftDate(draft),
 		});
 
 	async function submit(event: SubmitEvent<HTMLFormElement>) {
@@ -137,12 +121,7 @@ function OutreachForm({ prospectId, stage, followUp, onAdded, onCancel }: Outrea
 		setSaving(true);
 		try {
 			await addOutreach(prospectId, {
-				channel,
-				direction,
-				// The input gives local time; the API expects UTC.
-				occurredAt: timing === 'earlier' ? new Date(when).toISOString() : undefined,
-				message,
-				note,
+				...toNewEntry(draft),
 				// Only changes are sent, so an untouched field cannot overwrite a newer value.
 				stage:
 					nextStage === stage ? undefined : (nextStage.toLowerCase() as Lowercase<Stage>),
@@ -161,42 +140,7 @@ function OutreachForm({ prospectId, stage, followUp, onAdded, onCancel }: Outrea
 
 	return (
 		<form className="form" aria-label="Log outreach" onSubmit={submit}>
-			<ChoiceGroup
-				label="Direction"
-				options={DIRECTIONS}
-				value={direction}
-				onChange={setDirection}
-			/>
-			<ChoiceGroup label="Channel" options={CHANNELS} value={channel} onChange={setChannel} />
-			<ChoiceGroup label="When" options={TIMINGS} value={timing} onChange={setTiming} />
-			{timing === 'earlier' && (
-				<Field label="Date and time">
-					<input
-						type="datetime-local"
-						required
-						value={when}
-						onChange={(e) => setWhen(e.target.value)}
-					/>
-				</Field>
-			)}
-			<Field label="Message">
-				<textarea
-					placeholder="Hi Jordan, are you taking new students?"
-					rows={3}
-					maxLength={5000}
-					value={message}
-					onChange={(e) => setMessage(e.target.value)}
-				/>
-			</Field>
-			<Field label="Note">
-				<textarea
-					placeholder="Seemed interested, try again after New Year"
-					rows={2}
-					maxLength={2000}
-					value={note}
-					onChange={(e) => setNote(e.target.value)}
-				/>
-			</Field>
+			<OutreachFields draft={draft} onChange={setDraft} />
 			<StageField value={nextStage} onChange={setChosenStage} />
 			<Field label="Next follow-up">
 				<input

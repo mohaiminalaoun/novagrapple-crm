@@ -4,9 +4,12 @@ import { createProspect, CreateProspectError, SessionExpiredError } from '../api
 import { Button } from '../components/Button';
 import { Field } from '../components/Field';
 import { FormError } from '../components/FormError';
+import { OutreachFields } from '../components/OutreachFields';
 import { PageHeader } from '../components/PageHeader';
 import { StageField } from '../components/StageField';
+import { emptyDraft, toNewEntry } from '../data/entryDraft';
 import type { Stage } from '../data/prospects';
+import { suggestStage } from '../data/standing';
 
 const empty = {
 	name: '',
@@ -20,9 +23,15 @@ const empty = {
 export function NewProspectPage() {
 	const navigate = useNavigate();
 	const [form, setForm] = useState(empty);
-	const [stage, setStage] = useState<Stage>('New');
+	// Undefined until the user picks a stage, so the suggestion can follow the message.
+	const [chosenStage, setChosenStage] = useState<Stage>();
+	const [hasMessage, setHasMessage] = useState(false);
+	const [draft, setDraft] = useState(emptyDraft);
+	const [followUp, setFollowUp] = useState('');
 	const [error, setError] = useState('');
 	const [saving, setSaving] = useState(false);
+
+	const stage = chosenStage ?? (hasMessage ? suggestStage('New', draft.direction) : 'New');
 
 	function field(key: keyof typeof empty) {
 		return {
@@ -49,7 +58,12 @@ export function NewProspectPage() {
 		setError('');
 		setSaving(true);
 		try {
-			const id = await createProspect({ ...details, stage });
+			const id = await createProspect({
+				...details,
+				stage,
+				followUpOn: (hasMessage && followUp) || undefined,
+				outreach: hasMessage ? toNewEntry(draft) : undefined,
+			});
 			navigate(`/prospects/${id}`, { replace: true });
 		} catch (caught) {
 			if (caught instanceof SessionExpiredError) {
@@ -115,7 +129,28 @@ export function NewProspectPage() {
 				<Field label="City">
 					<input {...field('city')} placeholder="Austin, TX" maxLength={120} />
 				</Field>
-				<StageField value={stage} onChange={setStage} />
+				{hasMessage && (
+					<fieldset>
+						<legend>First message</legend>
+						<OutreachFields draft={draft} onChange={setDraft} />
+					</fieldset>
+				)}
+				<div className="actions">
+					<Button onClick={() => setHasMessage(!hasMessage)}>
+						{hasMessage ? 'Remove message' : 'Add a message'}
+					</Button>
+				</div>
+				<StageField value={stage} onChange={setChosenStage} />
+				{hasMessage && (
+					<Field label="Next follow-up">
+						<input
+							type="date"
+							min="2000-01-01"
+							value={followUp}
+							onChange={(e) => setFollowUp(e.target.value)}
+						/>
+					</Field>
+				)}
 				<FormError message={error} />
 
 				<div className="actions">

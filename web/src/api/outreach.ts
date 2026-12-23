@@ -28,9 +28,9 @@ export type NewOutreachEntry = {
 	occurredAt?: string;
 	message: string;
 	note: string;
-	stage?: Lowercase<Stage>;
-	followUpOn?: string | null;
 };
+
+type StandingChanges = { stage?: Lowercase<Stage>; followUpOn?: string | null };
 
 export type OutreachPage = { entries: OutreachEntry[]; nextCursor: string | null };
 
@@ -58,7 +58,7 @@ export async function fetchOutreach(
 	return response.json();
 }
 
-export async function addOutreach(prospectId: string, entry: NewOutreachEntry) {
+export async function addOutreach(prospectId: string, entry: NewOutreachEntry & StandingChanges) {
 	const response = await fetch(outreachUrl(prospectId), {
 		method: 'POST',
 		headers: { 'Content-Type': 'application/json' },

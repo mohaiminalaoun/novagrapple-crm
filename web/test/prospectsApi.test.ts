@@ -91,6 +91,32 @@ test('a new prospect is posted to the API with a lowercase stage', async () => {
 	assert.deepEqual(JSON.parse(options.body as string), { ...newProspect, stage: 'contacted' });
 });
 
+test('a first message and follow-up date are posted with the prospect', async () => {
+	const fetchMock = mock.method(globalThis, 'fetch', async () =>
+		Response.json({ prospect: apiProspect }, { status: 201 }),
+	);
+	const outreach = { channel: 'email', direction: 'sent', message: 'Hello', note: '' } as const;
+
+	await createProspect({ ...newProspect, followUpOn: '2026-01-31', outreach });
+
+	const [, options] = fetchMock.mock.calls[0].arguments as unknown as [string, RequestInit];
+	const body = JSON.parse(options.body as string);
+	assert.equal(body.followUpOn, '2026-01-31');
+	assert.deepEqual(body.outreach, outreach);
+});
+
+test('a rejected message and rejected contact details are told apart', async () => {
+	const fetchMock = mock.method(globalThis, 'fetch', async () =>
+		Response.json({ error: 'Invalid outreach entry' }, { status: 400 }),
+	);
+	await assert.rejects(createProspect(newProspect), /Check the date of the message/);
+
+	fetchMock.mock.mockImplementation(async () =>
+		Response.json({ error: 'A name is required' }, { status: 400 }),
+	);
+	await assert.rejects(createProspect(newProspect), /Enter a name/);
+});
+
 test('a duplicate names the matching field', async () => {
 	mock.method(globalThis, 'fetch', async () =>
 		Response.json({ field: 'handle' }, { status: 409 }),

@@ -1,6 +1,7 @@
 import { and, desc, eq, sql } from 'drizzle-orm';
 import type { createDatabase } from '../../db/client.ts';
-import { prospects } from '../../db/schema.ts';
+import { outreachEntries, prospects } from '../../db/schema.ts';
+import type { NewOutreachEntry } from '../outreach/outreach.repository.ts';
 import type { PageCursor } from '../shared/cursor.ts';
 import { exactTime } from '../shared/pagination.ts';
 
@@ -8,8 +9,10 @@ type Database = ReturnType<typeof createDatabase>['db'];
 
 export type NewProspect = Pick<
 	typeof prospects.$inferInsert,
-	'name' | 'handle' | 'phone' | 'email' | 'gym' | 'city' | 'stage'
+	'name' | 'handle' | 'phone' | 'email' | 'gym' | 'city' | 'stage' | 'followUpOn'
 >;
+
+export type FirstEntry = NewOutreachEntry & { loggedBy: string };
 
 export type ProspectChanges = Partial<Pick<typeof prospects.$inferInsert, 'stage' | 'followUpOn'>>;
 
@@ -65,15 +68,24 @@ export function createProspectRepository(db: Database) {
 		async createProspect(
 			organizationId: string,
 			details: NewProspect,
+			firstEntry?: FirstEntry,
 		): Promise<CreateProspectResult> {
 			try {
-				// A single statement is atomic, so no explicit transaction is needed.
-				const [prospect] = await db
-					.insert(prospects)
-					// organizationId goes last so that nothing in details can override it.
-					.values({ ...details, organizationId })
-					.returning(publicColumns);
-				return { status: 'created', prospect: prospect! };
+				// One transaction, so a failed entry cannot leave the prospect behind without it.
+				const prospect = await db.transaction(async (tx) => {
+					const [created] = await tx
+						.insert(prospects)
+						// organizationId goes last so that nothing in details can override it.
+						.values({ ...details, organizationId })
+						.returning(publicColumns);
+					if (firstEntry) {
+						await tx
+							.insert(outreachEntries)
+							.values({ ...firstEntry, organizationId, prospectId: created!.id });
+					}
+					return created!;
+				});
+				return { status: 'created', prospect };
 			} catch (error) {
 				const rejection = toRejection(error);
 				if (rejection) {
