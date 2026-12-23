@@ -8,6 +8,10 @@ export function suggestStage(current: Stage, direction: Direction): Stage {
 	return current === 'New' || current === 'Contacted' ? 'Replied' : current;
 }
 
+export function closesLead(current: Stage, next: Stage) {
+	return next !== current && (next === 'Won' || next === 'Lost');
+}
+
 type FollowUpContext = {
 	current: string | null;
 	direction: Direction;
@@ -23,10 +27,9 @@ export function suggestFollowUp({
 	nextStage,
 	today,
 }: FollowUpContext): string {
-	const isClosing = nextStage !== currentStage && (nextStage === 'Won' || nextStage === 'Lost');
 	// A sent message answers a follow-up that was due.
 	const isAnswered = direction === 'sent' && current !== null && current <= today;
-	if (isClosing || isAnswered) {
+	if (closesLead(currentStage, nextStage) || isAnswered) {
 		return '';
 	}
 	return current ?? '';

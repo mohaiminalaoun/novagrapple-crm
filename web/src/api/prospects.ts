@@ -105,3 +105,19 @@ export async function createProspect(details: NewProspect) {
 	const { prospect }: { prospect: ApiProspect } = await response.json();
 	return prospect.id;
 }
+
+export type ProspectChanges = { stage?: Stage; followUp?: string | null };
+
+export async function updateProspect(id: string, { stage, followUp }: ProspectChanges) {
+	const response = await fetch(`/api/prospects/${encodeURIComponent(id)}`, {
+		method: 'PATCH',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({ stage: stage?.toLowerCase(), followUpOn: followUp }),
+	});
+	if (response.status === 401) {
+		throw new SessionExpiredError();
+	}
+	if (!response.ok) {
+		throw new Error(`Updating a prospect failed with status ${response.status}`);
+	}
+}
