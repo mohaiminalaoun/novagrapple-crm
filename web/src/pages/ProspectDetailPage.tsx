@@ -7,6 +7,7 @@ import { followUpLabel } from '../data/format';
 import { instagramDmUrl } from '../data/instagram';
 import { localDate } from '../data/prospects';
 import { OutreachSection } from './OutreachSection';
+import { StandingForm } from './StandingForm';
 
 const addedTime = new Intl.DateTimeFormat('en-US', {
 	month: 'short',
@@ -50,7 +51,7 @@ export function ProspectDetailPage() {
 	const { id } = useParams();
 	const { prospect, failed, reload } = useProspect(id!);
 	const today = localDate();
-	const [isLogging, setIsLogging] = useState(false);
+	const [openForm, setOpenForm] = useState<'outreach' | 'standing'>();
 
 	if (failed) {
 		return (
@@ -70,7 +71,7 @@ export function ProspectDetailPage() {
 	const { name, gym, city, handle, phone, email, stage, followUp, addedAt } = prospect;
 	const dmUrl = instagramDmUrl(handle);
 	// Only one gold button may show, and the open form brings its own.
-	const dmVariant = isLogging ? 'outline' : 'primary';
+	const dmVariant = openForm ? 'outline' : 'primary';
 
 	const details = (
 		<>
@@ -86,8 +87,11 @@ export function ProspectDetailPage() {
 					Open Instagram DM
 				</a>
 			)}
-			{!isLogging && (
-				<Button variant={dmUrl ? 'outline' : 'primary'} onClick={() => setIsLogging(true)}>
+			{!openForm && (
+				<Button
+					variant={dmUrl ? 'outline' : 'primary'}
+					onClick={() => setOpenForm('outreach')}
+				>
 					Log outreach
 				</Button>
 			)}
@@ -102,15 +106,34 @@ export function ProspectDetailPage() {
 				<p className={followUp && followUp <= today ? 'due' : 'empty'}>
 					{followUp ? followUpLabel(followUp, today) : 'None scheduled.'}
 				</p>
+				{openForm === 'standing' ? (
+					<StandingForm
+						key={prospect.id}
+						prospectId={prospect.id}
+						stage={stage}
+						followUp={followUp}
+						onSaved={() => {
+							reload();
+							setOpenForm(undefined);
+						}}
+						onCancel={() => setOpenForm(undefined)}
+					/>
+				) : (
+					!openForm && (
+						<Button onClick={() => setOpenForm('standing')}>
+							Change stage or follow-up
+						</Button>
+					)
+				)}
 			</section>
 			<OutreachSection
 				key={prospect.id}
 				prospectId={prospect.id}
 				stage={stage}
 				followUp={followUp}
-				isLogging={isLogging}
+				isLogging={openForm === 'outreach'}
 				onSaved={reload}
-				onClose={() => setIsLogging(false)}
+				onClose={() => setOpenForm(undefined)}
 			/>
 		</>
 	);

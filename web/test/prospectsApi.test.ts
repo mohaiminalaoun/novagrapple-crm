@@ -5,6 +5,7 @@ import {
 	CreateProspectError,
 	fetchAllProspects,
 	SessionExpiredError,
+	updateProspect,
 } from '../src/api/prospects.ts';
 
 const apiProspect = {
@@ -100,4 +101,22 @@ test('a duplicate names the matching field', async () => {
 		assert.match(error.message, /this handle already exists/);
 		return true;
 	});
+});
+
+test('an update sends only the changed fields, and null clears the follow-up', async () => {
+	const fetchMock = mock.method(globalThis, 'fetch', async () =>
+		Response.json({ prospect: apiProspect }),
+	);
+
+	await updateProspect('1', { stage: 'Lost' });
+	await updateProspect('1', { followUp: null });
+
+	const sent = fetchMock.mock.calls.map((call) => {
+		const [url, options] = call.arguments as unknown as [string, RequestInit];
+		return [url, options.method, JSON.parse(options.body as string)];
+	});
+	assert.deepEqual(sent, [
+		['/api/prospects/1', 'PATCH', { stage: 'lost' }],
+		['/api/prospects/1', 'PATCH', { followUpOn: null }],
+	]);
 });
