@@ -90,9 +90,9 @@ export function createProspectRepository(db: Database) {
 		async findProspect(
 			organizationId: string,
 			id: string,
-		): Promise<ProspectSummary | undefined> {
+		): Promise<(ProspectSummary & { createdAt: Date }) | undefined> {
 			const [prospect] = await db
-				.select(publicColumns)
+				.select({ ...publicColumns, createdAt: prospects.createdAt })
 				.from(prospects)
 				.where(and(eq(prospects.organizationId, organizationId), eq(prospects.id, id)));
 			return prospect;

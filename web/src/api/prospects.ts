@@ -65,8 +65,8 @@ export async function fetchProspect(id: string, signal?: AbortSignal) {
 	if (!response.ok) {
 		throw new Error(`Loading a prospect failed with status ${response.status}`);
 	}
-	const { prospect }: { prospect: ApiProspect } = await response.json();
-	return toProspect(prospect);
+	const { prospect }: { prospect: ApiProspect & { createdAt: string } } = await response.json();
+	return { ...toProspect(prospect), addedAt: prospect.createdAt };
 }
 
 // Search, filters and the due list run in the browser, so they need every page.

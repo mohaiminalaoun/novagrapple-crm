@@ -166,7 +166,10 @@ test('one prospect is readable only by its own organization', async () => {
 
 	const found = await get(owner, row!.id);
 	assert.equal(found.status, 200);
-	const { prospect } = (await found.json()) as { prospect: { name: string } };
+	const { prospect } = (await found.json()) as {
+		prospect: { name: string; createdAt: string };
+	};
+	assert(!Number.isNaN(Date.parse(prospect.createdAt)));
 	assert.equal(prospect.name, row!.name);
 
 	assert.equal((await get('', row!.id)).status, 401);

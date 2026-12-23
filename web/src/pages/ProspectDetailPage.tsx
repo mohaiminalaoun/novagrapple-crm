@@ -1,12 +1,19 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { fetchProspect, SessionExpiredError, type ListedProspect } from '../api/prospects';
+import { fetchProspect, SessionExpiredError } from '../api/prospects';
 import { followUpLabel } from '../data/format';
 import { localDate } from '../data/prospects';
 
+const addedTime = new Intl.DateTimeFormat('en-US', {
+	dateStyle: 'medium',
+	timeStyle: 'short',
+});
+
+type ProspectDetail = NonNullable<Awaited<ReturnType<typeof fetchProspect>>>;
+
 function useProspect(id: string) {
 	const navigate = useNavigate();
-	const [prospect, setProspect] = useState<ListedProspect | null>();
+	const [prospect, setProspect] = useState<ProspectDetail | null>();
 	const [failed, setFailed] = useState(false);
 	const [attempt, setAttempt] = useState(0);
 
@@ -65,7 +72,7 @@ export function ProspectDetailPage() {
 		);
 	}
 
-	const { name, gym, city, handle, phone, email, stage, followUp } = prospect;
+	const { name, gym, city, handle, phone, email, stage, followUp, addedAt } = prospect;
 
 	return (
 		<>
@@ -74,6 +81,9 @@ export function ProspectDetailPage() {
 			<p className="note">
 				{[gym, city, handle, phone, email].filter(Boolean).join(' · ')} ·{' '}
 				<span className="stage">{stage}</span>
+			</p>
+			<p className="note">
+				Added <time dateTime={addedAt}>{addedTime.format(new Date(addedAt))}</time>
 			</p>
 
 			<section className="card" aria-labelledby="follow-up-heading">
