@@ -37,11 +37,46 @@ export const prospectStage = pgEnum('prospect_stage', [
 
 const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow();
 
+const updatedAt = () =>
+	timestamp('updated_at', { withTimezone: true })
+		.notNull()
+		.defaultNow()
+		.$onUpdate(() => new Date());
+
 export const organizations = pgTable('organizations', {
 	id: uuid('id').primaryKey().defaultRandom(),
 	name: text('name').notNull(),
 	createdAt: createdAt(),
 });
+
+export const gyms = pgTable(
+	'gyms',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		organizationId: uuid('organization_id')
+			.notNull()
+			.references(() => organizations.id),
+		name: text('name').notNull(),
+		// Null when a gym was typed on a prospect whose city was left empty.
+		city: text('city'),
+		handle: text('handle'),
+		createdAt: createdAt(),
+		updatedAt: updatedAt(),
+	},
+	(table) => [
+		index('gyms_org_created_index').on(table.organizationId, table.createdAt, table.id),
+		uniqueIndex('gyms_org_name_city_unique').on(
+			table.organizationId,
+			sql`lower(btrim(${table.name}))`,
+			sql`lower(btrim(coalesce(${table.city}, '')))`,
+		),
+		// Lets prospects reference a gym together with its organization.
+		unique('gyms_org_id_unique').on(table.organizationId, table.id),
+		check('gyms_name_not_blank', sql`btrim(${table.name}) <> ''`),
+		check('gyms_city_not_blank', sql`btrim(${table.city}) <> ''`),
+		check('gyms_handle_not_blank', sql`btrim(${table.handle}) <> ''`),
+	],
+);
 
 export const prospects = pgTable(
 	'prospects',
@@ -57,18 +92,27 @@ export const prospects = pgTable(
 		handleKey: text('handle_key').generatedAlwaysAs(sql.raw(HANDLE_KEY)),
 		phoneKey: text('phone_key').generatedAlwaysAs(sql.raw(PHONE_KEY)),
 		emailKey: text('email_key').generatedAlwaysAs(sql.raw(EMAIL_KEY)),
-		gym: text('gym'),
+		gymId: uuid('gym_id'),
 		city: text('city'),
 		stage: prospectStage('stage').notNull().default('new'),
 		followUpOn: date('follow_up_on'),
 		doNotContact: boolean('do_not_contact').notNull().default(false),
 		createdAt: createdAt(),
-		updatedAt: timestamp('updated_at', { withTimezone: true })
-			.notNull()
-			.defaultNow()
-			.$onUpdate(() => new Date()),
+		updatedAt: updatedAt(),
 	},
 	(table) => [
+		// Covering both columns stops a prospect pointing at another organization's gym.
+		foreignKey({
+			name: 'prospects_gym_fk',
+			columns: [table.organizationId, table.gymId],
+			foreignColumns: [gyms.organizationId, gyms.id],
+		}),
+		index('prospects_org_gym_index').on(
+			table.organizationId,
+			table.gymId,
+			table.createdAt,
+			table.id,
+		),
 		index('prospects_org_created_index').on(table.organizationId, table.createdAt, table.id),
 		uniqueIndex('prospects_org_handle_unique').on(table.organizationId, table.handleKey),
 		uniqueIndex('prospects_org_phone_unique').on(table.organizationId, table.phoneKey),

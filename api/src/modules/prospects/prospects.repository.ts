@@ -1,6 +1,7 @@
 import { and, desc, eq, sql } from 'drizzle-orm';
 import type { createDatabase } from '../../db/client.ts';
-import { outreachEntries, prospects } from '../../db/schema.ts';
+import { gyms, outreachEntries, prospects } from '../../db/schema.ts';
+import { findOrCreateGym } from '../gyms/gyms.repository.ts';
 import type { NewOutreachEntry } from '../outreach/outreach.repository.ts';
 import type { PageCursor } from '../shared/cursor.ts';
 import { exactTime } from '../shared/pagination.ts';
@@ -9,8 +10,11 @@ type Database = ReturnType<typeof createDatabase>['db'];
 
 export type NewProspect = Pick<
 	typeof prospects.$inferInsert,
-	'name' | 'handle' | 'phone' | 'email' | 'gym' | 'city' | 'stage' | 'followUpOn'
->;
+	'name' | 'handle' | 'phone' | 'email' | 'gymId' | 'city' | 'stage' | 'followUpOn'
+> & {
+	/** A typed gym name, used when no existing gym was picked. */
+	gym?: string | null;
+};
 
 export type FirstEntry = NewOutreachEntry & { loggedBy: string };
 
@@ -21,7 +25,8 @@ export type ContactField = 'handle' | 'phone' | 'email';
 export type CreateProspectResult =
 	| { status: 'created'; prospect: ProspectSummary }
 	| { status: 'duplicate'; field: ContactField }
-	| { status: 'no-contact' };
+	| { status: 'no-contact' }
+	| { status: 'unknown-gym' };
 
 const publicColumns = {
 	id: prospects.id,
@@ -29,17 +34,41 @@ const publicColumns = {
 	handle: prospects.handle,
 	phone: prospects.phone,
 	email: prospects.email,
-	gym: prospects.gym,
+	gymId: prospects.gymId,
+	gym: gyms.name,
 	city: prospects.city,
 	stage: prospects.stage,
 	followUpOn: prospects.followUpOn,
 	doNotContact: prospects.doNotContact,
 };
 
-type ProspectSummary = Pick<typeof prospects.$inferSelect, keyof typeof publicColumns>;
+type ProspectSummary = Pick<
+	typeof prospects.$inferSelect,
+	Exclude<keyof typeof publicColumns, 'gym'>
+> & { gym: string | null };
+
+const gymOfProspect = and(
+	eq(gyms.organizationId, prospects.organizationId),
+	eq(gyms.id, prospects.gymId),
+);
+
+async function readProspect(
+	db: Pick<Database, 'select'>,
+	organizationId: string,
+	id: string,
+): Promise<(ProspectSummary & { createdAt: Date }) | undefined> {
+	const [prospect] = await db
+		.select({ ...publicColumns, createdAt: prospects.createdAt })
+		.from(prospects)
+		.leftJoin(gyms, gymOfProspect)
+		// Matching the organization too means another organization's ID finds nothing.
+		.where(and(eq(prospects.organizationId, organizationId), eq(prospects.id, id)));
+	return prospect;
+}
 
 const UNIQUE_VIOLATION = '23505'; // Unique violation error code
 const CHECK_VIOLATION = '23514'; // Check violation error code
+const FOREIGN_KEY_VIOLATION = '23503'; // Foreign key violation error code
 
 const duplicateFields: Record<string, ContactField> = {
 	prospects_org_handle_unique: 'handle', // Unique index name for handle
@@ -58,6 +87,9 @@ function toRejection(error: unknown): CreateProspectResult | undefined {
 	if (code === CHECK_VIOLATION && constraint === 'prospects_has_contact') {
 		return { status: 'no-contact' };
 	}
+	if (code === FOREIGN_KEY_VIOLATION && constraint === 'prospects_gym_fk') {
+		return { status: 'unknown-gym' };
+	}
 	return undefined;
 }
 
@@ -67,25 +99,31 @@ export function createProspectRepository(db: Database) {
 		// The unique indexes (see schema.ts) check and write as one step, even across servers.
 		async createProspect(
 			organizationId: string,
-			details: NewProspect,
+			{ gym, ...details }: NewProspect,
 			firstEntry?: FirstEntry,
 		): Promise<CreateProspectResult> {
 			try {
-				// One transaction, so a failed entry cannot leave the prospect behind without it.
+				// One transaction, so a failure leaves no gym or prospect behind.
 				const prospect = await db.transaction(async (tx) => {
+					const gymId = gym
+						? await findOrCreateGym(tx, organizationId, {
+								name: gym,
+								city: details.city ?? null,
+							})
+						: details.gymId;
 					const [created] = await tx
 						.insert(prospects)
 						// organizationId goes last so that nothing in details can override it.
-						.values({ ...details, organizationId })
-						.returning(publicColumns);
+						.values({ ...details, gymId, organizationId })
+						.returning({ id: prospects.id });
 					if (firstEntry) {
 						await tx
 							.insert(outreachEntries)
 							.values({ ...firstEntry, organizationId, prospectId: created!.id });
 					}
-					return created!;
+					return readProspect(tx, organizationId, created!.id);
 				});
-				return { status: 'created', prospect };
+				return { status: 'created', prospect: prospect! };
 			} catch (error) {
 				const rejection = toRejection(error);
 				if (rejection) {
@@ -95,16 +133,8 @@ export function createProspectRepository(db: Database) {
 			}
 		},
 
-		// Matching the organization too means another organization's ID finds nothing.
-		async findProspect(
-			organizationId: string,
-			id: string,
-		): Promise<(ProspectSummary & { createdAt: Date }) | undefined> {
-			const [prospect] = await db
-				.select({ ...publicColumns, createdAt: prospects.createdAt })
-				.from(prospects)
-				.where(and(eq(prospects.organizationId, organizationId), eq(prospects.id, id)));
-			return prospect;
+		findProspect(organizationId: string, id: string) {
+			return readProspect(db, organizationId, id);
 		},
 
 		// Returns undefined for a missing or foreign prospect.
@@ -113,15 +143,20 @@ export function createProspectRepository(db: Database) {
 			id: string,
 			changes: ProspectChanges,
 		): Promise<ProspectSummary | undefined> {
-			const [prospect] = await db
+			const [updated] = await db
 				.update(prospects)
 				.set(changes)
 				.where(and(eq(prospects.organizationId, organizationId), eq(prospects.id, id)))
-				.returning(publicColumns);
-			return prospect;
+				.returning({ id: prospects.id });
+			return updated && readProspect(db, organizationId, updated.id);
 		},
 
-		async listProspects(organizationId: string, limit: number, after?: PageCursor) {
+		async listProspects(
+			organizationId: string,
+			limit: number,
+			after?: PageCursor,
+			gymId?: string,
+		) {
 			const olderThanCursor =
 				after &&
 				sql`(${prospects.createdAt}, ${prospects.id}) < (${after.time}::timestamptz, ${after.id}::uuid)`;
@@ -129,7 +164,14 @@ export function createProspectRepository(db: Database) {
 			const rows = await db
 				.select({ ...publicColumns, createdAt: exactTime(prospects.createdAt) })
 				.from(prospects)
-				.where(and(eq(prospects.organizationId, organizationId), olderThanCursor))
+				.leftJoin(gyms, gymOfProspect)
+				.where(
+					and(
+						eq(prospects.organizationId, organizationId),
+						gymId ? eq(prospects.gymId, gymId) : undefined,
+						olderThanCursor,
+					),
+				)
 				.orderBy(desc(prospects.createdAt), desc(prospects.id))
 				.limit(limit + 1);
 

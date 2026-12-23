@@ -7,16 +7,10 @@ import { newEntrySchema } from '../outreach/newEntry.ts';
 import { encodeCursor } from '../shared/cursor.ts';
 import { followUpOnSchema } from '../shared/followUp.ts';
 import { listQuerySchema } from '../shared/pagination.ts';
+import { optionalText, text } from '../shared/text.ts';
 import type { ProspectRepository } from './prospects.repository.ts';
 
-// Postgres cannot store NUL characters.
-const text = z
-	.string()
-	.trim()
-	.max(200)
-	.refine((value) => !value.includes('\0'));
-
-const optionalText = text.transform((value) => value || null).nullish();
+const prospectListQuerySchema = listQuerySchema.extend({ gymId: z.uuid().optional() });
 
 // Fields not listed here, such as organizationId, are dropped from the input.
 const createBodySchema = z
@@ -25,13 +19,16 @@ const createBodySchema = z
 		handle: optionalText,
 		phone: optionalText.refine((value) => !value || /\d/.test(value)),
 		email: optionalText.refine((value) => !value || z.email().safeParse(value).success),
+		// Either an existing gym or a typed name, which is matched or created with the city.
+		gymId: z.uuid().optional(),
 		gym: optionalText,
 		city: optionalText,
 		stage: z.enum(prospectStage.enumValues).optional(),
 		followUpOn: followUpOnSchema.optional(),
 		outreach: newEntrySchema.optional(),
 	})
-	.refine(({ handle, phone, email }) => handle || phone || email);
+	.refine(({ handle, phone, email }) => handle || phone || email)
+	.refine(({ gymId, gym }) => !(gymId && gym), { path: ['gym'] });
 
 const updateBodySchema = z
 	.object({
@@ -42,6 +39,7 @@ const updateBodySchema = z
 
 const INVALID_PROSPECT = 'A name and a valid handle, phone or email are required';
 const INVALID_OUTREACH = 'Invalid outreach entry';
+const INVALID_GYM = 'Gym not found';
 
 export function createProspectRouter(
 	authService: AuthService,
@@ -51,15 +49,15 @@ export function createProspectRouter(
 	router.use(requireAuth(authService));
 
 	router.get('/', async (req, res) => {
-		const parsed = listQuerySchema.safeParse(req.query);
+		const parsed = prospectListQuerySchema.safeParse(req.query);
 		if (!parsed.success) {
-			res.status(400).json({ error: 'Invalid limit or cursor' });
+			res.status(400).json({ error: 'Invalid limit, cursor or gym' });
 			return;
 		}
 
 		const { organizationId } = res.locals.auth;
-		const { limit, cursor } = parsed.data;
-		const page = await prospectRepository.listProspects(organizationId, limit, cursor);
+		const { limit, cursor, gymId } = parsed.data;
+		const page = await prospectRepository.listProspects(organizationId, limit, cursor, gymId);
 
 		res.set('Cache-Control', 'no-store');
 		res.json({
@@ -140,6 +138,11 @@ export function createProspectRouter(
 			// Answer 400
 			res.status(400).json({ error: INVALID_PROSPECT });
 			// and stop.
+			return;
+		}
+		// The gym is missing, or belongs to another organization?
+		if (result.status === 'unknown-gym') {
+			res.status(400).json({ error: INVALID_GYM });
 			return;
 		}
 		// Already exists?

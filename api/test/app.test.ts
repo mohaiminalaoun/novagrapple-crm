@@ -29,11 +29,19 @@ const outreachRepository = {
 	listEntries: async () => undefined,
 };
 
+const gymRepository = {
+	createGym: async () => ({ status: 'duplicate' as const }),
+	updateGym: async () => undefined,
+	findGym: async () => undefined,
+	listGyms: async () => ({ gyms: [], nextCursor: undefined }),
+};
+
 const server = createApp({
 	checkDatabase,
 	authService,
 	prospectRepository,
 	outreachRepository,
+	gymRepository,
 }).listen(0, '127.0.0.1');
 let base = '';
 
