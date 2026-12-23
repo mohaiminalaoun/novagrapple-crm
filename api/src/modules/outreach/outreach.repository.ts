@@ -1,6 +1,7 @@
 import { and, desc, eq, sql } from 'drizzle-orm';
 import type { createDatabase } from '../../db/client.ts';
 import { outreachEntries, prospects } from '../../db/schema.ts';
+import type { ProspectChanges } from '../prospects/prospects.repository.ts';
 import type { PageCursor } from '../shared/cursor.ts';
 import { exactTime } from '../shared/pagination.ts';
 
@@ -10,8 +11,6 @@ export type NewOutreachEntry = Pick<
 	typeof outreachEntries.$inferInsert,
 	'channel' | 'direction' | 'occurredAt' | 'message' | 'note'
 >;
-
-export type ProspectChanges = Partial<Pick<typeof prospects.$inferInsert, 'stage' | 'followUpOn'>>;
 
 type EntryOwner = { organizationId: string; prospectId: string };
 

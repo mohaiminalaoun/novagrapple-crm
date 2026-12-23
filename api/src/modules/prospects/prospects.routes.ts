@@ -4,6 +4,7 @@ import { requireAuth } from '../auth/auth.middleware.ts';
 import type { AuthService } from '../auth/auth.service.ts';
 import { prospectStage } from '../../db/schema.ts';
 import { encodeCursor } from '../shared/cursor.ts';
+import { followUpOnSchema } from '../shared/followUp.ts';
 import { listQuerySchema } from '../shared/pagination.ts';
 import type { ProspectRepository } from './prospects.repository.ts';
 
@@ -28,6 +29,13 @@ const createBodySchema = z
 		stage: z.enum(prospectStage.enumValues).optional(),
 	})
 	.refine(({ handle, phone, email }) => handle || phone || email);
+
+const updateBodySchema = z
+	.object({
+		stage: z.enum(prospectStage.enumValues).optional(),
+		followUpOn: followUpOnSchema.optional(),
+	})
+	.refine(({ stage, followUpOn }) => stage !== undefined || followUpOn !== undefined);
 
 const INVALID_PROSPECT = 'A name and a valid handle, phone or email are required';
 
@@ -63,6 +71,27 @@ export function createProspectRouter(
 			? await prospectRepository.findProspect(organizationId, id.data)
 			: undefined;
 		// The same answer for a missing and a foreign prospect, so IDs reveal nothing.
+		if (!prospect) {
+			res.status(404).json({ error: 'Prospect not found' });
+			return;
+		}
+
+		res.set('Cache-Control', 'no-store');
+		res.json({ prospect });
+	});
+
+	router.patch('/:id', async (req, res) => {
+		const body = updateBodySchema.safeParse(req.body);
+		if (!body.success) {
+			res.status(400).json({ error: 'A valid stage or follow-up date is required' });
+			return;
+		}
+
+		const id = z.uuid().safeParse(req.params.id);
+		const { organizationId } = res.locals.auth;
+		const prospect = id.success
+			? await prospectRepository.updateProspect(organizationId, id.data, body.data)
+			: undefined;
 		if (!prospect) {
 			res.status(404).json({ error: 'Prospect not found' });
 			return;

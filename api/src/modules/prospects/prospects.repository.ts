@@ -11,6 +11,8 @@ export type NewProspect = Pick<
 	'name' | 'handle' | 'phone' | 'email' | 'gym' | 'city' | 'stage'
 >;
 
+export type ProspectChanges = Partial<Pick<typeof prospects.$inferInsert, 'stage' | 'followUpOn'>>;
+
 export type ContactField = 'handle' | 'phone' | 'email';
 
 export type CreateProspectResult =
@@ -90,6 +92,20 @@ export function createProspectRepository(db: Database) {
 				.select({ ...publicColumns, createdAt: prospects.createdAt })
 				.from(prospects)
 				.where(and(eq(prospects.organizationId, organizationId), eq(prospects.id, id)));
+			return prospect;
+		},
+
+		// Returns undefined for a missing or foreign prospect.
+		async updateProspect(
+			organizationId: string,
+			id: string,
+			changes: ProspectChanges,
+		): Promise<ProspectSummary | undefined> {
+			const [prospect] = await db
+				.update(prospects)
+				.set(changes)
+				.where(and(eq(prospects.organizationId, organizationId), eq(prospects.id, id)))
+				.returning(publicColumns);
 			return prospect;
 		},
 
