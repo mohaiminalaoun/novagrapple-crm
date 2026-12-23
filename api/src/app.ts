@@ -2,6 +2,8 @@ import cookieParser from 'cookie-parser';
 import express, { type ErrorRequestHandler } from 'express';
 import { createAuthRouter } from './modules/auth/auth.routes.ts';
 import type { AuthService } from './modules/auth/auth.service.ts';
+import type { GymRepository } from './modules/gyms/gyms.repository.ts';
+import { createGymRouter } from './modules/gyms/gyms.routes.ts';
 import type { OutreachRepository } from './modules/outreach/outreach.repository.ts';
 import { createOutreachRouter } from './modules/outreach/outreach.routes.ts';
 import type { ProspectRepository } from './modules/prospects/prospects.repository.ts';
@@ -12,6 +14,7 @@ type AppDependencies = {
 	authService: AuthService;
 	prospectRepository: ProspectRepository;
 	outreachRepository: OutreachRepository;
+	gymRepository: GymRepository;
 };
 
 export function createApp({
@@ -19,6 +22,7 @@ export function createApp({
 	authService,
 	prospectRepository,
 	outreachRepository,
+	gymRepository,
 }: AppDependencies) {
 	const app = express();
 	app.disable('x-powered-by');
@@ -44,6 +48,7 @@ export function createApp({
 		'/prospects/:prospectId/outreach',
 		createOutreachRouter(authService, outreachRepository),
 	);
+	app.use('/gyms', createGymRouter(authService, gymRepository));
 	app.use('/prospects', createProspectRouter(authService, prospectRepository));
 
 	app.use((_req, res) => {
