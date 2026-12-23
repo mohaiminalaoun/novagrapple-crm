@@ -1,3 +1,4 @@
+import type { Stage } from '../data/prospects';
 import { SessionExpiredError } from './prospects';
 
 export const CHANNELS = {
@@ -27,6 +28,8 @@ export type NewOutreachEntry = {
 	occurredAt?: string;
 	message: string;
 	note: string;
+	stage?: Lowercase<Stage>;
+	followUpOn?: string | null;
 };
 
 export type OutreachPage = { entries: OutreachEntry[]; nextCursor: string | null };

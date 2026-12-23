@@ -23,7 +23,8 @@ function useProspect(id: string) {
 
 	useEffect(() => {
 		const controller = new AbortController();
-		setProspect(undefined);
+		// A reload keeps the current details on screen, so the page does not flash.
+		setProspect((shown) => (shown?.id === id ? shown : undefined));
 		setFailed(false);
 		fetchProspect(id, controller.signal)
 			.then(setProspect)
@@ -40,14 +41,14 @@ function useProspect(id: string) {
 		return () => controller.abort();
 	}, [id, attempt]);
 
-	return { prospect, failed, retry: () => setAttempt((current) => current + 1) };
+	return { prospect, failed, reload: () => setAttempt((current) => current + 1) };
 }
 
 const back = { to: '/prospects', label: 'Prospects' };
 
 export function ProspectDetailPage() {
 	const { id } = useParams();
-	const { prospect, failed, retry } = useProspect(id!);
+	const { prospect, failed, reload } = useProspect(id!);
 	const today = localDate();
 	const [isLogging, setIsLogging] = useState(false);
 
@@ -55,7 +56,7 @@ export function ProspectDetailPage() {
 		return (
 			<div className="status" role="alert">
 				<p>Could not load this prospect.</p>
-				<Button onClick={retry}>Try again</Button>
+				<Button onClick={reload}>Try again</Button>
 			</div>
 		);
 	}
@@ -105,8 +106,11 @@ export function ProspectDetailPage() {
 			<OutreachSection
 				key={prospect.id}
 				prospectId={prospect.id}
+				stage={stage}
+				followUp={followUp}
 				isLogging={isLogging}
-				onLogged={() => setIsLogging(false)}
+				onSaved={reload}
+				onClose={() => setIsLogging(false)}
 			/>
 		</>
 	);

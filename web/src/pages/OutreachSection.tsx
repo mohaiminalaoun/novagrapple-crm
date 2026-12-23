@@ -13,6 +13,8 @@ import { SessionExpiredError } from '../api/prospects';
 import { Button } from '../components/Button';
 import { ChoiceGroup } from '../components/ChoiceGroup';
 import { Field } from '../components/Field';
+import { localDate, STAGES, type Stage } from '../data/prospects';
+import { suggestFollowUp, suggestStage } from '../data/standing';
 
 const DIRECTIONS: Record<Direction, string> = {
 	sent: 'Sent by you',
@@ -77,9 +79,15 @@ function useOutreach(prospectId: string) {
 	return { page, failed, loadingOlder, loadOlder, reload };
 }
 
-type OutreachFormProps = { prospectId: string; onAdded: () => void; onCancel: () => void };
+type Standing = { stage: Stage; followUp: string | null };
 
-function OutreachForm({ prospectId, onAdded, onCancel }: OutreachFormProps) {
+type OutreachFormProps = Standing & {
+	prospectId: string;
+	onAdded: () => void;
+	onCancel: () => void;
+};
+
+function OutreachForm({ prospectId, stage, followUp, onAdded, onCancel }: OutreachFormProps) {
 	const navigate = useNavigate();
 	const [channel, setChannel] = useState<Channel>('instagram');
 	const [direction, setDirection] = useState<Direction>('sent');
@@ -89,6 +97,20 @@ function OutreachForm({ prospectId, onAdded, onCancel }: OutreachFormProps) {
 	const [note, setNote] = useState('');
 	const [error, setError] = useState('');
 	const [saving, setSaving] = useState(false);
+	// Undefined until the user picks a value, so the suggestion can follow the other fields.
+	const [chosenStage, setChosenStage] = useState<Stage>();
+	const [chosenFollowUp, setChosenFollowUp] = useState<string>();
+
+	const nextStage = chosenStage ?? suggestStage(stage, direction);
+	const nextFollowUp =
+		chosenFollowUp ??
+		suggestFollowUp({
+			current: followUp,
+			direction,
+			currentStage: stage,
+			nextStage,
+			today: localDate(),
+		});
 
 	async function submit(event: SubmitEvent<HTMLFormElement>) {
 		event.preventDefault();
@@ -102,6 +124,10 @@ function OutreachForm({ prospectId, onAdded, onCancel }: OutreachFormProps) {
 				occurredAt: timing === 'earlier' ? new Date(when).toISOString() : undefined,
 				message,
 				note,
+				// Only changes are sent, so an untouched field cannot overwrite a newer value.
+				stage:
+					nextStage === stage ? undefined : (nextStage.toLowerCase() as Lowercase<Stage>),
+				followUpOn: nextFollowUp === (followUp ?? '') ? undefined : nextFollowUp || null,
 			});
 			onAdded();
 		} catch (caught) {
@@ -109,7 +135,7 @@ function OutreachForm({ prospectId, onAdded, onCancel }: OutreachFormProps) {
 				navigate('/login', { replace: true });
 				return;
 			}
-			setError('Could not save. Check the date is not in the future and try again.');
+			setError('Could not save. Check the dates and try again.');
 		}
 		setSaving(false);
 	}
@@ -152,6 +178,20 @@ function OutreachForm({ prospectId, onAdded, onCancel }: OutreachFormProps) {
 					onChange={(e) => setNote(e.target.value)}
 				/>
 			</Field>
+			<Field label="Stage">
+				<select value={nextStage} onChange={(e) => setChosenStage(e.target.value as Stage)}>
+					{STAGES.map((option) => (
+						<option key={option}>{option}</option>
+					))}
+				</select>
+			</Field>
+			<Field label="Next follow-up">
+				<input
+					type="date"
+					value={nextFollowUp}
+					onChange={(e) => setChosenFollowUp(e.target.value)}
+				/>
+			</Field>
 			{error && (
 				<p className="due" role="alert">
 					{error}
@@ -181,21 +221,40 @@ function Entry({ entry }: { entry: OutreachEntry }) {
 	);
 }
 
-type OutreachSectionProps = { prospectId: string; isLogging: boolean; onLogged: () => void };
+type OutreachSectionProps = Standing & {
+	prospectId: string;
+	isLogging: boolean;
+	onSaved: () => void;
+	onClose: () => void;
+};
 
-export function OutreachSection({ prospectId, isLogging, onLogged }: OutreachSectionProps) {
+export function OutreachSection({
+	prospectId,
+	stage,
+	followUp,
+	isLogging,
+	onSaved,
+	onClose,
+}: OutreachSectionProps) {
 	const { page, failed, loadingOlder, loadOlder, reload } = useOutreach(prospectId);
 
 	function handleAdded() {
 		reload();
-		onLogged();
+		onSaved();
+		onClose();
 	}
 
 	return (
 		<section className="section" aria-labelledby="outreach-heading">
 			<h2 id="outreach-heading">History</h2>
 			{isLogging && (
-				<OutreachForm prospectId={prospectId} onAdded={handleAdded} onCancel={onLogged} />
+				<OutreachForm
+					prospectId={prospectId}
+					stage={stage}
+					followUp={followUp}
+					onAdded={handleAdded}
+					onCancel={onClose}
+				/>
 			)}
 			{failed && (
 				<div role="alert">

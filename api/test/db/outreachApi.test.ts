@@ -165,3 +165,80 @@ test('entries are paged by when they happened, not when they were logged', async
 
 	assert.deepEqual(messages, ['newest', 'middle', 'oldest']);
 });
+
+async function standing(prospectId: string) {
+	const [prospect] = await database.db
+		.select({ stage: prospects.stage, followUpOn: prospects.followUpOn })
+		.from(prospects)
+		.where(eq(prospects.id, prospectId));
+	return prospect!;
+}
+
+test('logging can change the stage and follow-up date', async () => {
+	const prospectId = await createProspect('@example_standing');
+
+	const res = await add(prospectId, { ...sent, stage: 'contacted', followUpOn: '2026-12-30' });
+
+	assert.equal(res.status, 201);
+	assert.deepEqual(await standing(prospectId), {
+		stage: 'contacted',
+		followUpOn: '2026-12-30',
+	});
+});
+
+test('omitted fields are kept and a null date clears the follow-up', async () => {
+	const prospectId = await createProspect('@example_keep');
+	await add(prospectId, { ...sent, stage: 'contacted', followUpOn: '2026-12-30' });
+
+	await add(prospectId, sent);
+	assert.deepEqual(await standing(prospectId), {
+		stage: 'contacted',
+		followUpOn: '2026-12-30',
+	});
+
+	await add(prospectId, { ...sent, followUpOn: null });
+	assert.deepEqual(await standing(prospectId), { stage: 'contacted', followUpOn: null });
+});
+
+test('an invalid stage or date saves nothing', async () => {
+	const prospectId = await createProspect('@example_bad_standing');
+
+	for (const changes of [
+		{ stage: 'maybe' },
+		{ stage: null },
+		{ followUpOn: '2026-02-30' },
+		{ followUpOn: '1999-12-31' },
+		{ followUpOn: '2026-12-30T10:00:00Z' },
+		{ followUpOn: '' },
+	]) {
+		const res = await add(prospectId, { ...sent, ...changes });
+		assert.equal(res.status, 400, JSON.stringify(changes));
+	}
+	assert.deepEqual(await standing(prospectId), { stage: 'new', followUpOn: null });
+	assert.equal((await list(prospectId)).body.entries.length, 0);
+});
+
+test('another organization cannot change a prospect by logging', async () => {
+	const prospectId = await createProspect('@example_foreign_standing');
+
+	const res = await add(prospectId, { ...sent, stage: 'lost' }, outsider.cookie);
+
+	assert.equal(res.status, 404);
+	assert.deepEqual(await standing(prospectId), { stage: 'new', followUpOn: null });
+});
+
+test('a failed entry insert rolls back the prospect changes', async () => {
+	const prospectId = await createProspect('@example_rollback');
+	const unknownUserId = '00000000-0000-4000-8000-000000000000';
+
+	await assert.rejects(
+		createOutreachRepository(database.db).addEntry(
+			{ organizationId: owner.organizationId, prospectId },
+			unknownUserId,
+			{ channel: 'instagram', direction: 'sent' },
+			{ stage: 'contacted', followUpOn: '2026-12-30' },
+		),
+	);
+
+	assert.deepEqual(await standing(prospectId), { stage: 'new', followUpOn: null });
+});

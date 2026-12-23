@@ -11,6 +11,8 @@ export type NewOutreachEntry = Pick<
 	'channel' | 'direction' | 'occurredAt' | 'message' | 'note'
 >;
 
+export type ProspectChanges = Partial<Pick<typeof prospects.$inferInsert, 'stage' | 'followUpOn'>>;
+
 type EntryOwner = { organizationId: string; prospectId: string };
 
 const publicColumns = {
@@ -34,14 +36,38 @@ function isMissingProspect(error: unknown) {
 
 export function createOutreachRepository(db: Database) {
 	return {
-		// The foreign key rejects a missing or foreign prospect, so no lookup is needed first.
-		async addEntry(owner: EntryOwner, loggedBy: string, entry: NewOutreachEntry) {
+		// One transaction, so the entry and the prospect changes are saved together or not at all.
+		async addEntry(
+			owner: EntryOwner,
+			loggedBy: string,
+			entry: NewOutreachEntry,
+			changes: ProspectChanges = {},
+		) {
 			try {
-				const [created] = await db
-					.insert(outreachEntries)
-					.values({ ...entry, ...owner, loggedBy })
-					.returning(publicColumns);
-				return created!;
+				return await db.transaction(async (tx) => {
+					if (Object.values(changes).some((value) => value !== undefined)) {
+						const [updated] = await tx
+							.update(prospects)
+							.set(changes)
+							.where(
+								and(
+									eq(prospects.organizationId, owner.organizationId),
+									eq(prospects.id, owner.prospectId),
+								),
+							)
+							.returning({ id: prospects.id });
+						if (!updated) {
+							return undefined;
+						}
+					}
+
+					// The foreign key rejects a missing or foreign prospect.
+					const [created] = await tx
+						.insert(outreachEntries)
+						.values({ ...entry, ...owner, loggedBy })
+						.returning(publicColumns);
+					return created!;
+				});
 			} catch (error) {
 				if (isMissingProspect(error)) {
 					return undefined;
