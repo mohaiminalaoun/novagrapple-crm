@@ -6,3 +6,6 @@ BUSINESS_PLAN.md
 
 .DS_Store
 !.env.example
+
+# Local notes and screenshots
+/scratch/
