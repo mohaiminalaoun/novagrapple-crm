@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { requireAuth } from '../auth/auth.middleware.ts';
 import type { AuthService } from '../auth/auth.service.ts';
+import { prospectStage } from '../../db/schema.ts';
 import { decodeCursor, encodeCursor } from './prospects.cursor.ts';
 import type { ProspectRepository } from './prospects.repository.ts';
 
@@ -22,6 +23,30 @@ const listQuerySchema = z.object({
 	cursor: cursorParameter.optional(),
 });
 
+// Postgres cannot store NUL characters.
+const text = z
+	.string()
+	.trim()
+	.max(200)
+	.refine((value) => !value.includes('\0'));
+
+const optionalText = text.transform((value) => value || null).nullish();
+
+// Fields not listed here, such as organizationId, are dropped from the input.
+const createBodySchema = z
+	.object({
+		name: text.min(1),
+		handle: optionalText,
+		phone: optionalText.refine((value) => !value || /\d/.test(value)),
+		email: optionalText.refine((value) => !value || z.email().safeParse(value).success),
+		gym: optionalText,
+		city: optionalText,
+		stage: z.enum(prospectStage.enumValues).optional(),
+	})
+	.refine(({ handle, phone, email }) => handle || phone || email);
+
+const INVALID_PROSPECT = 'A name and a valid handle, phone or email are required';
+
 export function createProspectRouter(
 	authService: AuthService,
 	prospectRepository: ProspectRepository,
@@ -30,14 +55,14 @@ export function createProspectRouter(
 	router.use(requireAuth(authService));
 
 	router.get('/', async (req, res) => {
-		const query = listQuerySchema.safeParse(req.query);
-		if (!query.success) {
+		const parsed = listQuerySchema.safeParse(req.query);
+		if (!parsed.success) {
 			res.status(400).json({ error: 'Invalid limit or cursor' });
 			return;
 		}
 
 		const { organizationId } = res.locals.auth;
-		const { limit, cursor } = query.data;
+		const { limit, cursor } = parsed.data;
 		const page = await prospectRepository.listProspects(organizationId, limit, cursor);
 
 		res.set('Cache-Control', 'no-store');
@@ -45,6 +70,46 @@ export function createProspectRouter(
 			prospects: page.prospects,
 			nextCursor: page.nextCursor ? encodeCursor(page.nextCursor) : null,
 		});
+	});
+
+	// Runs for POST /prospects, after requireAuth.
+	router.post('/', async (req, res) => {
+		// safeParse reports success or failure instead of throwing; parsed.data is the cleaned input.
+		// Check the request body against the schema.
+		const parsed = createBodySchema.safeParse(req.body);
+		// If it failed the check,
+		if (!parsed.success) {
+			// answer 400 Bad Request
+			res.status(400).json({ error: INVALID_PROSPECT });
+			// and stop here.
+			return;
+		}
+
+		// From the session, never the request, so users cannot write into another organization.
+		// Read the logged-in user's organization.
+		const { organizationId } = res.locals.auth;
+		// Ask the repository to save the prospect.
+		const result = await prospectRepository.createProspect(organizationId, parsed.data);
+
+		// The schema can accept a contact that the database normalizes to nothing, such as "@".
+		// No usable contact?
+		if (result.status === 'no-contact') {
+			// Answer 400
+			res.status(400).json({ error: INVALID_PROSPECT });
+			// and stop.
+			return;
+		}
+		// Already exists?
+		if (result.status === 'duplicate') {
+			// Answer 409 Conflict, naming the field
+			res.status(409).json({ error: 'Prospect already exists', field: result.field });
+			// and stop.
+			return;
+		}
+		// Contact details must not be cached.
+		res.set('Cache-Control', 'no-store');
+		// Answer 201 Created with the new prospect.
+		res.status(201).json({ prospect: result.prospect });
 	});
 
 	return router;

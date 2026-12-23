@@ -45,7 +45,9 @@ export function createApp({ checkDatabase, authService, prospectRepository }: Ap
 		const status = err.status >= 400 && err.status < 500 ? err.status : 500;
 		// Client errors can carry the request body, which may hold contact details.
 		if (status === 500) {
-			console.error(err);
+			// Full database errors include query parameters and row values.
+			const { name, code, constraint } = err.cause ?? err;
+			console.error({ name, code, constraint });
 		}
 		res.status(status).json({
 			error: status === 500 ? 'Internal server error' : 'Bad request',
