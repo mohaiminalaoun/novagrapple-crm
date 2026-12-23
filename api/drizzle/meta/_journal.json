@@ -29,6 +29,20 @@
       "when": 1797948581667,
       "tag": "0003_prospects_list_index",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798004171853,
+      "tag": "0004_outreach_entries",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798004419212,
+      "tag": "0005_outreach_message",
+      "breakpoints": true
     }
   ]
 }

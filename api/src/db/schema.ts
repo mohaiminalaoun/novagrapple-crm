@@ -3,12 +3,14 @@ import {
 	boolean,
 	check,
 	date,
+	foreignKey,
 	pgEnum,
 	pgTable,
 	primaryKey,
 	text,
 	timestamp,
 	index,
+	unique,
 	uniqueIndex,
 	uuid,
 } from 'drizzle-orm/pg-core';
@@ -71,6 +73,8 @@ export const prospects = pgTable(
 		uniqueIndex('prospects_org_handle_unique').on(table.organizationId, table.handleKey),
 		uniqueIndex('prospects_org_phone_unique').on(table.organizationId, table.phoneKey),
 		uniqueIndex('prospects_org_email_unique').on(table.organizationId, table.emailKey),
+		// Lets other tables reference a prospect together with its organization.
+		unique('prospects_org_id_unique').on(table.organizationId, table.id),
 		check('prospects_name_not_blank', sql`btrim(${table.name}) <> ''`),
 		check(
 			'prospects_has_contact',
@@ -113,3 +117,47 @@ export const sessions = pgTable('sessions', {
 	expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
 	createdAt: createdAt(),
 });
+
+export const outreachChannel = pgEnum('outreach_channel', [
+	'instagram',
+	'email',
+	'phone',
+	'in_person',
+	'other',
+]);
+
+export const outreachDirection = pgEnum('outreach_direction', ['sent', 'received']);
+
+export const outreachEntries = pgTable(
+	'outreach_entries',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		organizationId: uuid('organization_id').notNull(),
+		prospectId: uuid('prospect_id').notNull(),
+		channel: outreachChannel('channel').notNull(),
+		direction: outreachDirection('direction').notNull(),
+		occurredAt: timestamp('occurred_at', { withTimezone: true }).notNull().defaultNow(),
+		// The exact text sent or received; note holds the user's own comment.
+		message: text('message'),
+		note: text('note'),
+		// Null once the user is deleted, so the history outlives the account.
+		loggedBy: uuid('logged_by').references(() => users.id, { onDelete: 'set null' }),
+		createdAt: createdAt(),
+	},
+	(table) => [
+		// Covering both columns stops an entry pointing at another organization's prospect.
+		foreignKey({
+			name: 'outreach_entries_prospect_fk',
+			columns: [table.organizationId, table.prospectId],
+			foreignColumns: [prospects.organizationId, prospects.id],
+		}).onDelete('cascade'),
+		index('outreach_entries_prospect_index').on(
+			table.organizationId,
+			table.prospectId,
+			table.occurredAt,
+			table.id,
+		),
+		check('outreach_entries_message_not_blank', sql`btrim(${table.message}) <> ''`),
+		check('outreach_entries_note_not_blank', sql`btrim(${table.note}) <> ''`),
+	],
+);

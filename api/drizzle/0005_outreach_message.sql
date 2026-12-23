@@ -1,0 +1,2 @@
+ALTER TABLE "outreach_entries" ADD COLUMN "message" text;--> statement-breakpoint
+ALTER TABLE "outreach_entries" ADD CONSTRAINT "outreach_entries_message_not_blank" CHECK (btrim("outreach_entries"."message") <> '');
