@@ -22,11 +22,12 @@ export type ProspectChanges = Partial<Pick<typeof prospects.$inferInsert, 'stage
 
 export type ContactField = 'handle' | 'phone' | 'email';
 
-export type CreateProspectResult =
-	| { status: 'created'; prospect: ProspectSummary }
+export type ProspectRejection =
 	| { status: 'duplicate'; field: ContactField }
 	| { status: 'no-contact' }
 	| { status: 'unknown-gym' };
+
+export type SaveProspectResult = { status: 'saved'; prospect: ProspectSummary } | ProspectRejection;
 
 const publicColumns = {
 	id: prospects.id,
@@ -76,7 +77,7 @@ const duplicateFields: Record<string, ContactField> = {
 	prospects_org_email_unique: 'email',
 };
 
-function toRejection(error: unknown): CreateProspectResult | undefined {
+function toRejection(error: unknown): ProspectRejection | undefined {
 	// The driver puts both on error.cause; fall back to {} if there is none.
 	const { code, constraint = '' } =
 		(error as { cause?: { code?: string; constraint?: string } }).cause ?? {};
@@ -101,7 +102,7 @@ export function createProspectRepository(db: Database) {
 			organizationId: string,
 			{ gym, ...details }: NewProspect,
 			firstEntry?: FirstEntry,
-		): Promise<CreateProspectResult> {
+		): Promise<SaveProspectResult> {
 			try {
 				// One transaction, so a failure leaves no gym or prospect behind.
 				const prospect = await db.transaction(async (tx) => {
@@ -123,7 +124,7 @@ export function createProspectRepository(db: Database) {
 					}
 					return readProspect(tx, organizationId, created!.id);
 				});
-				return { status: 'created', prospect: prospect! };
+				return { status: 'saved', prospect: prospect! };
 			} catch (error) {
 				const rejection = toRejection(error);
 				if (rejection) {
@@ -141,14 +142,45 @@ export function createProspectRepository(db: Database) {
 		async updateProspect(
 			organizationId: string,
 			id: string,
-			changes: ProspectChanges,
-		): Promise<ProspectSummary | undefined> {
-			const [updated] = await db
-				.update(prospects)
-				.set(changes)
-				.where(and(eq(prospects.organizationId, organizationId), eq(prospects.id, id)))
-				.returning({ id: prospects.id });
-			return updated && readProspect(db, organizationId, updated.id);
+			{ gym, ...changes }: Partial<NewProspect>,
+		): Promise<SaveProspectResult | undefined> {
+			try {
+				// One transaction, so a rejected change leaves no new gym behind.
+				const prospect = await db.transaction(async (tx) => {
+					// Locks the row, and stops a missing prospect from creating a gym.
+					const [existing] = await tx
+						.select({ id: prospects.id })
+						.from(prospects)
+						.where(
+							and(eq(prospects.organizationId, organizationId), eq(prospects.id, id)),
+						)
+						.for('update');
+					if (!existing) {
+						return undefined;
+					}
+
+					const gymId = gym
+						? await findOrCreateGym(tx, organizationId, {
+								name: gym,
+								city: changes.city ?? null,
+							})
+						: changes.gymId;
+					await tx
+						.update(prospects)
+						.set({ ...changes, gymId })
+						.where(
+							and(eq(prospects.organizationId, organizationId), eq(prospects.id, id)),
+						);
+					return readProspect(tx, organizationId, id);
+				});
+				return prospect && { status: 'saved', prospect };
+			} catch (error) {
+				const rejection = toRejection(error);
+				if (rejection) {
+					return rejection;
+				}
+				throw error;
+			}
 		},
 
 		async listProspects(

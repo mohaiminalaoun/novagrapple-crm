@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { fetchProspect, SessionExpiredError } from '../api/prospects';
 import { Button, ButtonLink } from '../components/Button';
+import { Card } from '../components/Card';
 import { LoadError } from '../components/LoadError';
 import { PageHeader } from '../components/PageHeader';
 import { StageTag } from '../components/StageTag';
@@ -10,8 +11,9 @@ import { localDate } from '../data/prospects';
 import { FollowUpCard } from './FollowUpCard';
 import { OutreachSection } from './OutreachSection';
 import { ProfileCard } from './ProfileCard';
+import { ProfileForm } from './ProfileForm';
 
-type OpenForm = 'outreach' | 'stage' | 'followUp';
+type OpenForm = 'outreach' | 'stage' | 'followUp' | 'profile';
 
 export type ProspectDetail = NonNullable<Awaited<ReturnType<typeof fetchProspect>>>;
 
@@ -110,16 +112,32 @@ export function ProspectDetailPage() {
 						key={prospect.id}
 						prospect={prospect}
 						today={today}
-						editing={openForm === 'outreach' ? undefined : openForm}
+						editing={
+							openForm === 'stage' || openForm === 'followUp' ? openForm : undefined
+						}
 						onReschedule={() => setOpenForm('followUp')}
-						locked={openForm === 'outreach'}
+						locked={openForm === 'outreach' || openForm === 'profile'}
 						onChanged={reload}
 						onClose={closeForm}
 					/>
-					<ProfileCard
-						prospect={prospect}
-						onChangeStage={openForm ? undefined : () => setOpenForm('stage')}
-					/>
+					{openForm === 'profile' ? (
+						<Card title="Edit profile">
+							<ProfileForm
+								prospect={prospect}
+								onSaved={() => {
+									reload();
+									closeForm();
+								}}
+								onCancel={closeForm}
+							/>
+						</Card>
+					) : (
+						<ProfileCard
+							prospect={prospect}
+							onChangeStage={openForm ? undefined : () => setOpenForm('stage')}
+							onEdit={openForm ? undefined : () => setOpenForm('profile')}
+						/>
+					)}
 				</div>
 				<OutreachSection
 					key={prospect.id}

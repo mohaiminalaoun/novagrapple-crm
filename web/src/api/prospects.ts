@@ -22,7 +22,7 @@ const PAGE_SIZE = 100;
 
 export class SessionExpiredError extends Error {}
 
-export class CreateProspectError extends Error {}
+export class SaveProspectError extends Error {}
 
 export type NewProspect = Omit<Prospect, 'id' | 'gymId' | 'followUp' | 'notes'> & {
 	/** Set when an existing gym is meant; gym is then left empty. */
@@ -98,6 +98,20 @@ export async function fetchAllProspects(signal?: AbortSignal, gymId?: string) {
 	}
 }
 
+async function throwIfRejected(response: Response) {
+	if (response.status === 409) {
+		const { field } = await response.json();
+		throw new SaveProspectError(`A prospect with this ${field} already exists.`);
+	}
+	if (response.status === 400) {
+		const { error } = await response.json();
+		if (error === 'Invalid outreach entry') {
+			throw new SaveProspectError('Check the date of the message and try again.');
+		}
+		throw new SaveProspectError('Enter a name and a valid handle, phone number or email.');
+	}
+}
+
 export async function createProspect(details: NewProspect) {
 	const response = await fetch('/api/prospects', {
 		method: 'POST',
@@ -107,17 +121,7 @@ export async function createProspect(details: NewProspect) {
 	if (response.status === 401) {
 		throw new SessionExpiredError();
 	}
-	if (response.status === 409) {
-		const { field } = await response.json();
-		throw new CreateProspectError(`A prospect with this ${field} already exists.`);
-	}
-	if (response.status === 400) {
-		const { error } = await response.json();
-		if (error === 'Invalid outreach entry') {
-			throw new CreateProspectError('Check the date of the message and try again.');
-		}
-		throw new CreateProspectError('Enter a name and a valid handle, phone number or email.');
-	}
+	await throwIfRejected(response);
 	if (!response.ok) {
 		throw new Error(`Creating a prospect failed with status ${response.status}`);
 	}
@@ -125,17 +129,22 @@ export async function createProspect(details: NewProspect) {
 	return prospect.id;
 }
 
-export type ProspectChanges = { stage?: Stage; followUp?: string | null };
+export type DetailChanges = Partial<
+	Pick<Prospect, 'name' | 'handle' | 'phone' | 'email' | 'gym' | 'gymId' | 'city'>
+>;
 
-export async function updateProspect(id: string, { stage, followUp }: ProspectChanges) {
+export type ProspectChanges = DetailChanges & { stage?: Stage; followUp?: string | null };
+
+export async function updateProspect(id: string, { stage, followUp, ...details }: ProspectChanges) {
 	const response = await fetch(`/api/prospects/${encodeURIComponent(id)}`, {
 		method: 'PATCH',
 		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify({ stage: stage?.toLowerCase(), followUpOn: followUp }),
+		body: JSON.stringify({ ...details, stage: stage?.toLowerCase(), followUpOn: followUp }),
 	});
 	if (response.status === 401) {
 		throw new SessionExpiredError();
 	}
+	await throwIfRejected(response);
 	if (!response.ok) {
 		throw new Error(`Updating a prospect failed with status ${response.status}`);
 	}

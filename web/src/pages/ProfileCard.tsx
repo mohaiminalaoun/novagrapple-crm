@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { instagramProfileUrl, instagramUsername } from '../data/instagram';
 import { STAGE_LABELS } from '../data/prospects';
@@ -16,11 +17,13 @@ function ProfileRow({ label, children }: { label: string; children: ReactNode })
 }
 
 type ProfileCardProps = {
-	prospect: ProspectDetail; /** Left out while a form is open, so switching cannot discard it. */
+	prospect: ProspectDetail;
+	/** Both are left out while a form is open, so switching cannot discard it. */
 	onChangeStage?: () => void;
+	onEdit?: () => void;
 };
 
-export function ProfileCard({ prospect, onChangeStage }: ProfileCardProps) {
+export function ProfileCard({ prospect, onChangeStage, onEdit }: ProfileCardProps) {
 	const { stage, handle, phone, email, addedAt } = prospect;
 	const username = instagramUsername(handle);
 
@@ -71,6 +74,11 @@ export function ProfileCard({ prospect, onChangeStage }: ProfileCardProps) {
 					<time dateTime={addedAt}>{addedFormat.format(new Date(addedAt))}</time>
 				</ProfileRow>
 			</dl>
+			{onEdit && (
+				<div className="actions">
+					<Button onClick={onEdit}>Edit profile</Button>
+				</div>
+			)}
 		</Card>
 	);
 }

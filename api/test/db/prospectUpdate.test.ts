@@ -98,15 +98,16 @@ test('stage and follow-up date can each change alone', async () => {
 	assert.deepEqual(await read(id), { ...untouched, stage: 'lost' });
 });
 
-test('both can change together and other fields are ignored', async () => {
+test('both can change together and unknown fields are ignored', async () => {
 	const id = await createSample('update_both');
 
-	const res = await patch(id, { stage: 'replied', followUpOn: '2027-01-06', name: 'Renamed' });
+	const res = await patch(id, { stage: 'replied', followUpOn: '2027-01-06', doNotContact: true });
 
 	assert.equal(res.status, 200);
 	const { prospect } = (await res.json()) as { prospect: Record<string, unknown> };
 	assert.equal(prospect.stage, 'replied');
 	assert.equal(prospect.followUpOn, '2027-01-06');
+	assert.equal(prospect.doNotContact, false);
 	assert.deepEqual(await read(id), {
 		name: 'Sample',
 		stage: 'replied',
@@ -119,7 +120,12 @@ test('an empty or invalid update changes nothing', async () => {
 
 	for (const changes of [
 		{},
-		{ name: 'Renamed' },
+		{ doNotContact: true },
+		{ name: ' ' },
+		{ name: null },
+		{ phone: 'call me' },
+		{ email: 'not-an-email' },
+		{ gym: 'No city given' },
 		{ stage: 'maybe' },
 		{ stage: null },
 		{ followUpOn: '' },
@@ -144,4 +150,97 @@ test('updating requires a session and a real prospect ID', async () => {
 	assert.equal((await patch(id, { stage: 'lost' }, '')).status, 401);
 	assert.equal((await patch('not-a-uuid', { stage: 'lost' })).status, 404);
 	assert.deepEqual(await read(id), untouched);
+});
+
+async function readAll(id: string) {
+	const res = await fetch(`${baseUrl}/prospects/${id}`, { headers: { cookie: firstCookie } });
+	return ((await res.json()) as { prospect: Record<string, any> }).prospect;
+}
+
+test('details can be corrected, added and cleared, keeping the rest', async () => {
+	const id = await createSample('update_detials');
+
+	const fixed = { name: '  Fixed Name ', handle: 'update_details', phone: '(555) 010-0199' };
+	assert.equal((await patch(id, fixed)).status, 200);
+	const after = await readAll(id);
+	assert.equal(after.name, 'Fixed Name');
+	assert.equal(after.handle, 'update_details');
+	assert.equal(after.phone, '(555) 010-0199');
+	assert.equal(after.stage, 'new');
+
+	assert.equal((await patch(id, { handle: '' })).status, 200);
+	assert.equal((await readAll(id)).handle, null);
+	assert.equal((await readAll(id)).phone, '(555) 010-0199');
+});
+
+test('the last contact cannot be removed', async () => {
+	const id = await createSample('update_last_contact');
+
+	assert.equal((await patch(id, { handle: '' })).status, 400);
+	assert.equal((await patch(id, { handle: '@' })).status, 400);
+	assert.equal((await readAll(id)).handle, 'update_last_contact');
+});
+
+test('a contact already used by another prospect is rejected', async () => {
+	await createSample('update_taken');
+	const id = await createSample('update_free');
+
+	const res = await patch(id, { name: 'Changed', handle: '@Update_Taken' });
+
+	assert.equal(res.status, 409);
+	assert.equal(((await res.json()) as { field: string }).field, 'handle');
+	assert.equal((await readAll(id)).name, 'Sample');
+	assert.equal((await patch(id, { handle: '@UPDATE_FREE' })).status, 200);
+});
+
+async function createGym(name: string, cookie = firstCookie) {
+	const res = await fetch(`${baseUrl}/gyms`, {
+		method: 'POST',
+		headers: { cookie, 'content-type': 'application/json' },
+		body: JSON.stringify({ name, city: 'Austin' }),
+	});
+	return ((await res.json()) as { gym: { id: string } }).gym.id;
+}
+
+async function gymNames() {
+	const res = await fetch(`${baseUrl}/gyms?limit=100`, { headers: { cookie: firstCookie } });
+	return ((await res.json()) as { gyms: { name: string }[] }).gyms.map(({ name }) => name);
+}
+
+test('the gym can be picked, typed or cleared', async () => {
+	const id = await createSample('update_gym');
+	const gymId = await createGym('Picked Gym');
+
+	await patch(id, { gymId });
+	assert.equal((await readAll(id)).gym, 'Picked Gym');
+
+	await patch(id, { gym: 'Typed Gym', city: 'Dallas' });
+	assert.equal((await readAll(id)).gym, 'Typed Gym');
+	assert.equal((await readAll(id)).city, 'Dallas');
+
+	await patch(id, { gym: 'picked gym', city: 'austin' });
+	assert.equal((await readAll(id)).gymId, gymId);
+
+	await patch(id, { gymId: null });
+	assert.equal((await readAll(id)).gym, null);
+});
+
+test("another organization's gym cannot be used", async () => {
+	const id = await createSample('update_foreign_gym');
+	const foreignGymId = await createGym('Foreign Gym', secondCookie);
+
+	assert.equal((await patch(id, { gymId: foreignGymId })).status, 400);
+	assert.equal((await readAll(id)).gymId, null);
+});
+
+test('a failed update leaves no new gym behind', async () => {
+	await createSample('update_gym_taken');
+	const id = await createSample('update_gym_failed');
+	const changes = { gym: 'Orphan Gym', city: 'Austin' };
+	const missingId = '00000000-0000-4000-8000-000000000000';
+
+	assert.equal((await patch(id, { ...changes, handle: 'update_gym_taken' })).status, 409);
+	assert.equal((await patch(missingId, changes)).status, 404);
+	assert.equal((await patch(id, changes, secondCookie)).status, 404);
+	assert.ok(!(await gymNames()).includes('Orphan Gym'));
 });

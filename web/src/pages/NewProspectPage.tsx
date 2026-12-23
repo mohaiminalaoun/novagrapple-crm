@@ -1,20 +1,22 @@
 import { useState, type SubmitEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { fetchAllGyms } from '../api/gyms';
-import { createProspect, CreateProspectError, SessionExpiredError } from '../api/prospects';
+import { createProspect, SaveProspectError, SessionExpiredError } from '../api/prospects';
 import { Button } from '../components/Button';
 import { Field } from '../components/Field';
 import { FormError } from '../components/FormError';
 import { OutreachFields } from '../components/OutreachFields';
 import { PageHeader } from '../components/PageHeader';
+import { ProspectFields } from '../components/ProspectFields';
 import { StageField } from '../components/StageField';
-import { matchGym, type Gym, type GymMatch } from '../data/gyms';
+import { matchGym, type Gym } from '../data/gyms';
 import { emptyDraft, toNewEntry } from '../data/entryDraft';
+import { findDetailsError, trimDetails, type ProspectDetails } from '../data/prospectDetails';
 import type { Stage } from '../data/prospects';
 import { suggestStage } from '../data/standing';
 import { useLoaded } from '../data/useLoaded';
 
-const empty = {
+const empty: ProspectDetails = {
 	name: '',
 	handle: '',
 	phone: '',
@@ -36,16 +38,6 @@ function initialForm({ gym, isGymItself }: Partial<NewProspectState>) {
 	};
 }
 
-function gymHint(match: GymMatch, city: string) {
-	if (match.status === 'existing') {
-		return `Saved gym${match.gym.city && ` in ${match.gym.city}`}.`;
-	}
-	if (match.status === 'ambiguous') {
-		return 'Several saved gyms have this name. Enter the city.';
-	}
-	return city ? `New gym in ${city}.` : 'New gym. Enter the city to save it with the gym.';
-}
-
 export function NewProspectPage() {
 	const navigate = useNavigate();
 	const startedFrom: Partial<NewProspectState> = useLocation().state ?? {};
@@ -63,30 +55,12 @@ export function NewProspectPage() {
 	const gymMatch = gyms && form.gym.trim() ? matchGym(gyms, form.gym, form.city) : undefined;
 	const stage = chosenStage ?? (hasMessage ? suggestStage('New', draft.direction) : 'New');
 
-	function field(key: keyof typeof empty) {
-		return {
-			value: form[key],
-			onChange: (e: { target: { value: string } }) => {
-				setForm({ ...form, [key]: e.target.value });
-				setError('');
-			},
-		};
-	}
-
 	async function submit(event: SubmitEvent<HTMLFormElement>) {
 		event.preventDefault();
-		const details = Object.fromEntries(
-			Object.entries(form).map(([k, v]) => [k, v.trim()]),
-		) as typeof empty;
-		if (!details.name) {
-			return setError('Enter a name.');
-		}
-		if (!details.handle && !details.phone && !details.email) {
-			return setError('Add a handle, phone number or email.');
-		}
-
-		if (gymMatch?.status === 'ambiguous') {
-			return setError('Enter the city of the gym.');
+		const details = trimDetails(form);
+		const problem = findDetailsError(details, gymMatch);
+		if (problem) {
+			return setError(problem);
 		}
 		const existingGym = gymMatch?.status === 'existing' ? gymMatch.gym : undefined;
 
@@ -110,7 +84,7 @@ export function NewProspectPage() {
 				return;
 			}
 			setError(
-				caught instanceof CreateProspectError
+				caught instanceof SaveProspectError
 					? caught.message
 					: 'Could not save the prospect. Try again.',
 			);
@@ -133,64 +107,15 @@ export function NewProspectPage() {
 			/>
 
 			<form className="card form new-prospect" onSubmit={submit}>
-				<Field label="Name">
-					<input
-						{...field('name')}
-						placeholder="Jordan Silva"
-						required
-						maxLength={120}
-						autoFocus
-					/>
-				</Field>
-				<fieldset>
-					<legend>Contact (at least one)</legend>
-					<Field label="Instagram or other handle">
-						<input
-							{...field('handle')}
-							placeholder="@jordansilva.bjj"
-							maxLength={200}
-							autoCapitalize="none"
-						/>
-					</Field>
-					<Field label="Phone">
-						<input
-							{...field('phone')}
-							placeholder="(555) 010-0142"
-							type="tel"
-							maxLength={30}
-						/>
-					</Field>
-					<Field label="Email">
-						<input
-							{...field('email')}
-							placeholder="jordan@example.com"
-							type="email"
-							maxLength={254}
-						/>
-					</Field>
-				</fieldset>
-				<Field label="Gym">
-					<input
-						{...field('gym')}
-						placeholder="Riverside Jiu-Jitsu"
-						maxLength={120}
-						list="saved-gyms"
-						aria-describedby="gym-hint"
-					/>
-					<datalist id="saved-gyms">
-						{gyms?.map(({ id, name, city }) => (
-							<option key={id} value={name}>
-								{city}
-							</option>
-						))}
-					</datalist>
-				</Field>
-				<Field label="City">
-					<input {...field('city')} placeholder="Austin, TX" maxLength={120} />
-				</Field>
-				<p id="gym-hint" className="note gym-hint" role="status">
-					{gymMatch && gymHint(gymMatch, form.city.trim())}
-				</p>
+				<ProspectFields
+					details={form}
+					onChange={(details) => {
+						setForm(details);
+						setError('');
+					}}
+					gyms={gyms}
+					gymMatch={gymMatch}
+				/>
 				{hasMessage && (
 					<fieldset>
 						<legend>First message</legend>
