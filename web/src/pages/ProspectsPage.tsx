@@ -115,7 +115,7 @@ export function ProspectsPage() {
 					New prospect
 				</Link>
 			</div>
-			<section className="card" aria-labelledby="due-heading">
+			<section className="stack" aria-labelledby="due-heading">
 				<h2 id="due-heading">Follow-ups due ({due.length})</h2>
 				{due.length ? (
 					<ul>
@@ -128,7 +128,7 @@ export function ProspectsPage() {
 				)}
 			</section>
 
-			<section className="card" aria-labelledby="all-heading">
+			<section className="stack" aria-labelledby="all-heading">
 				<h2 id="all-heading">All prospects</h2>
 				<input
 					type="search"
