@@ -11,4 +11,6 @@ export function instagramDmUrl(handle: string) {
 	return username && `https://ig.me/m/${username}`;
 }
 
+export const instagramTaggedUrl = (username: string) => `${instagramProfileUrl(username)}tagged/`;
+
 export const instagramProfileUrl = (username: string) => `https://www.instagram.com/${username}/`;

@@ -1,5 +1,6 @@
 import { useState, type SubmitEvent } from 'react';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
+import { fetchAllGyms } from '../api/gyms';
 import { createProspect, CreateProspectError, SessionExpiredError } from '../api/prospects';
 import { Button } from '../components/Button';
 import { Field } from '../components/Field';
@@ -7,9 +8,11 @@ import { FormError } from '../components/FormError';
 import { OutreachFields } from '../components/OutreachFields';
 import { PageHeader } from '../components/PageHeader';
 import { StageField } from '../components/StageField';
+import { matchGym, type Gym, type GymMatch } from '../data/gyms';
 import { emptyDraft, toNewEntry } from '../data/entryDraft';
 import type { Stage } from '../data/prospects';
 import { suggestStage } from '../data/standing';
+import { useLoaded } from '../data/useLoaded';
 
 const empty = {
 	name: '',
@@ -20,17 +23,44 @@ const empty = {
 	city: '',
 };
 
+/** Passed by the gym page, to start from that gym. */
+export type NewProspectState = { gym: Gym; isGymItself?: boolean };
+
+function initialForm({ gym, isGymItself }: Partial<NewProspectState>) {
+	return {
+		...empty,
+		name: (isGymItself && gym?.name) || '',
+		handle: (isGymItself && gym?.handle) || '',
+		gym: gym?.name ?? '',
+		city: gym?.city ?? '',
+	};
+}
+
+function gymHint(match: GymMatch, city: string) {
+	if (match.status === 'existing') {
+		return `Saved gym${match.gym.city && ` in ${match.gym.city}`}.`;
+	}
+	if (match.status === 'ambiguous') {
+		return 'Several saved gyms have this name. Enter the city.';
+	}
+	return city ? `New gym in ${city}.` : 'New gym. Enter the city to save it with the gym.';
+}
+
 export function NewProspectPage() {
 	const navigate = useNavigate();
-	const [form, setForm] = useState(empty);
+	const startedFrom: Partial<NewProspectState> = useLocation().state ?? {};
+	const [form, setForm] = useState(() => initialForm(startedFrom));
+	// Without the list, a typed name still works: the API matches it to a saved gym.
+	const { data: gyms } = useLoaded(fetchAllGyms);
 	// Undefined until the user picks a stage, so the suggestion can follow the message.
 	const [chosenStage, setChosenStage] = useState<Stage>();
-	const [hasMessage, setHasMessage] = useState(false);
+	const [hasMessage, setHasMessage] = useState(startedFrom.isGymItself ?? false);
 	const [draft, setDraft] = useState(emptyDraft);
 	const [followUp, setFollowUp] = useState('');
 	const [error, setError] = useState('');
 	const [saving, setSaving] = useState(false);
 
+	const gymMatch = gyms && form.gym.trim() ? matchGym(gyms, form.gym, form.city) : undefined;
 	const stage = chosenStage ?? (hasMessage ? suggestStage('New', draft.direction) : 'New');
 
 	function field(key: keyof typeof empty) {
@@ -55,16 +85,25 @@ export function NewProspectPage() {
 			return setError('Add a handle, phone number or email.');
 		}
 
+		if (gymMatch?.status === 'ambiguous') {
+			return setError('Enter the city of the gym.');
+		}
+		const existingGym = gymMatch?.status === 'existing' ? gymMatch.gym : undefined;
+
 		setError('');
 		setSaving(true);
 		try {
 			const id = await createProspect({
 				...details,
+				gym: existingGym ? '' : details.gym,
+				gymId: existingGym?.id,
+				city: details.city || (existingGym?.city ?? ''),
 				stage,
 				followUpOn: (hasMessage && followUp) || undefined,
 				outreach: hasMessage ? toNewEntry(draft) : undefined,
 			});
-			navigate(`/prospects/${id}`, { replace: true });
+			const next = startedFrom.gym ? `/gyms/${startedFrom.gym.id}` : `/prospects/${id}`;
+			navigate(next, { replace: true });
 		} catch (caught) {
 			if (caught instanceof SessionExpiredError) {
 				navigate('/login', { replace: true });
@@ -82,7 +121,14 @@ export function NewProspectPage() {
 	return (
 		<>
 			<PageHeader
-				back={{ to: '/prospects', label: 'Back to prospects' }}
+				back={
+					startedFrom.gym
+						? {
+								to: `/gyms/${startedFrom.gym.id}`,
+								label: `Back to ${startedFrom.gym.name}`,
+							}
+						: { to: '/prospects', label: 'Back to prospects' }
+				}
 				title="New prospect"
 			/>
 
@@ -124,11 +170,27 @@ export function NewProspectPage() {
 					</Field>
 				</fieldset>
 				<Field label="Gym">
-					<input {...field('gym')} placeholder="Riverside Jiu-Jitsu" maxLength={120} />
+					<input
+						{...field('gym')}
+						placeholder="Riverside Jiu-Jitsu"
+						maxLength={120}
+						list="saved-gyms"
+						aria-describedby="gym-hint"
+					/>
+					<datalist id="saved-gyms">
+						{gyms?.map(({ id, name, city }) => (
+							<option key={id} value={name}>
+								{city}
+							</option>
+						))}
+					</datalist>
 				</Field>
 				<Field label="City">
 					<input {...field('city')} placeholder="Austin, TX" maxLength={120} />
 				</Field>
+				<p id="gym-hint" className="note gym-hint" role="status">
+					{gymMatch && gymHint(gymMatch, form.city.trim())}
+				</p>
 				{hasMessage && (
 					<fieldset>
 						<legend>First message</legend>
