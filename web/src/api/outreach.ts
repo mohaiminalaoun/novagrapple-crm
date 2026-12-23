@@ -1,0 +1,65 @@
+import { SessionExpiredError } from './prospects';
+
+export const CHANNELS = {
+	instagram: 'Instagram',
+	email: 'Email',
+	phone: 'Phone',
+	in_person: 'In person',
+	other: 'Other',
+};
+
+export type Channel = keyof typeof CHANNELS;
+
+export type Direction = 'sent' | 'received';
+
+export type OutreachEntry = {
+	id: string;
+	channel: Channel;
+	direction: Direction;
+	occurredAt: string;
+	message: string | null;
+	note: string | null;
+};
+
+export type NewOutreachEntry = {
+	channel: Channel;
+	direction: Direction;
+	occurredAt?: string;
+	message: string;
+	note: string;
+};
+
+export type OutreachPage = { entries: OutreachEntry[]; nextCursor: string | null };
+
+function outreachUrl(prospectId: string) {
+	return `/api/prospects/${encodeURIComponent(prospectId)}/outreach`;
+}
+
+function checkResponse(response: Response, action: string) {
+	if (response.status === 401) {
+		throw new SessionExpiredError();
+	}
+	if (!response.ok) {
+		throw new Error(`${action} failed with status ${response.status}`);
+	}
+}
+
+export async function fetchOutreach(
+	prospectId: string,
+	cursor: string | null,
+	signal?: AbortSignal,
+): Promise<OutreachPage> {
+	const query = cursor ? `?${new URLSearchParams({ cursor })}` : '';
+	const response = await fetch(`${outreachUrl(prospectId)}${query}`, { signal });
+	checkResponse(response, 'Listing outreach');
+	return response.json();
+}
+
+export async function addOutreach(prospectId: string, entry: NewOutreachEntry) {
+	const response = await fetch(outreachUrl(prospectId), {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify(entry),
+	});
+	checkResponse(response, 'Adding outreach');
+}
