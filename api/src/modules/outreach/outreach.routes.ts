@@ -1,6 +1,6 @@
 import { Router, type Response } from 'express';
 import { z } from 'zod';
-import { outreachChannel, outreachDirection } from '../../db/schema.ts';
+import { outreachChannel, outreachDirection, prospectStage } from '../../db/schema.ts';
 import { requireAuth } from '../auth/auth.middleware.ts';
 import type { AuthService } from '../auth/auth.service.ts';
 import { encodeCursor } from '../shared/cursor.ts';
@@ -29,12 +29,20 @@ const occurredAt = z.iso
 		(date) => date.getTime() >= EARLIEST && date.getTime() <= Date.now() + FUTURE_TOLERANCE_MS,
 	);
 
+// A calendar date with no time zone. Null clears the follow-up.
+const followUpOn = z.iso
+	.date()
+	.refine((date) => date >= '2000-01-01')
+	.nullable();
+
 const createBodySchema = z.object({
 	channel: z.enum(outreachChannel.enumValues),
 	direction: z.enum(outreachDirection.enumValues),
 	occurredAt: occurredAt.optional(),
 	message: optionalText(5000),
 	note: optionalText(2000),
+	stage: z.enum(prospectStage.enumValues).optional(),
+	followUpOn: followUpOn.optional(),
 });
 
 const prospectIdSchema = z.uuid();
@@ -99,10 +107,12 @@ export function createOutreachRouter(
 
 		// Both from the session, never the request.
 		const { organizationId, userId } = res.locals.auth;
+		const { stage, followUpOn, ...newEntry } = body.data;
 		const entry = await outreachRepository.addEntry(
 			{ organizationId, prospectId: prospectId.data },
 			userId,
-			body.data,
+			newEntry,
+			{ stage, followUpOn },
 		);
 		if (!entry) {
 			sendProspectNotFound(res);
