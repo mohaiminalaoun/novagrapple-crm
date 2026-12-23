@@ -16,21 +16,29 @@ const followUp = {
 	direction: 'sent',
 	currentStage: 'Contacted',
 	nextStage: 'Contacted',
-	today: '2026-03-10',
+	occurredOn: '2026-03-10',
 } as const;
 
 test('a sent message clears a follow-up that is due or overdue', () => {
 	assert.equal(suggestFollowUp(followUp), '');
-	assert.equal(suggestFollowUp({ ...followUp, today: '2026-03-11' }), '');
+	assert.equal(suggestFollowUp({ ...followUp, occurredOn: '2026-03-11' }), '');
 });
 
 test('an upcoming or unanswered follow-up is kept', () => {
-	assert.equal(suggestFollowUp({ ...followUp, today: '2026-03-09' }), '2026-03-10');
+	assert.equal(suggestFollowUp({ ...followUp, occurredOn: '2026-03-09' }), '2026-03-10');
 	assert.equal(suggestFollowUp({ ...followUp, direction: 'received' }), '2026-03-10');
 });
 
+test('logging an older message keeps a follow-up that became due after it', () => {
+	assert.equal(suggestFollowUp({ ...followUp, occurredOn: '2026-03-03' }), '2026-03-10');
+});
+
+test('the follow-up is kept until the date of an earlier message is chosen', () => {
+	assert.equal(suggestFollowUp({ ...followUp, occurredOn: '' }), '2026-03-10');
+});
+
 test('marking a prospect won or lost clears the follow-up', () => {
-	const upcoming = { ...followUp, today: '2026-03-01' };
+	const upcoming = { ...followUp, occurredOn: '2026-03-01' };
 	assert.equal(suggestFollowUp({ ...upcoming, nextStage: 'Won' }), '');
 	assert.equal(suggestFollowUp({ ...upcoming, nextStage: 'Lost' }), '');
 });

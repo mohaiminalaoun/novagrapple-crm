@@ -107,13 +107,14 @@ export function ProspectDetailPage() {
 						today={today}
 						editing={openForm === 'outreach' ? undefined : openForm}
 						onReschedule={() => setOpenForm('followUp')}
-						onSaved={() => {
-							reload();
-							closeForm();
-						}}
-						onCancel={closeForm}
+						locked={openForm === 'outreach'}
+						onChanged={reload}
+						onClose={closeForm}
 					/>
-					<ProfileCard prospect={prospect} onChangeStage={() => setOpenForm('stage')} />
+					<ProfileCard
+						prospect={prospect}
+						onChangeStage={openForm ? undefined : () => setOpenForm('stage')}
+					/>
 				</div>
 				<OutreachSection
 					key={prospect.id}
