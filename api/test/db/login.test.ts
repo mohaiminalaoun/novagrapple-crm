@@ -8,6 +8,7 @@ import { memberships, sessions } from '../../src/db/schema.ts';
 import { createAccount } from '../../src/modules/auth/accounts.ts';
 import { createAuthRepository } from '../../src/modules/auth/auth.repository.ts';
 import { createAuthService, hashSessionToken } from '../../src/modules/auth/auth.service.ts';
+import { createOutreachRepository } from '../../src/modules/outreach/outreach.repository.ts';
 import { createProspectRepository } from '../../src/modules/prospects/prospects.repository.ts';
 import { createTestDatabase } from './testDatabase.ts';
 
@@ -29,6 +30,7 @@ before(async () => {
 		checkDatabase: async () => {},
 		authService: createAuthService(createAuthRepository(database.db)),
 		prospectRepository: createProspectRepository(database.db),
+		outreachRepository: createOutreachRepository(database.db),
 	});
 	server = app.listen(0, '127.0.0.1');
 	await new Promise((resolve) => server.once('listening', resolve));

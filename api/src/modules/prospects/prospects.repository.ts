@@ -1,10 +1,10 @@
 import { and, desc, eq, sql } from 'drizzle-orm';
 import type { createDatabase } from '../../db/client.ts';
 import { prospects } from '../../db/schema.ts';
+import type { PageCursor } from '../shared/cursor.ts';
+import { exactTime } from '../shared/pagination.ts';
 
 type Database = ReturnType<typeof createDatabase>['db'];
-
-export type ProspectCursor = { createdAt: string; id: string };
 
 export type NewProspect = Pick<
 	typeof prospects.$inferInsert,
@@ -56,11 +56,6 @@ function toRejection(error: unknown): CreateProspectResult | undefined {
 	return undefined;
 }
 
-// A JavaScript Date keeps only milliseconds, which would make the cursor skip rows.
-const exactCreatedAt = sql<string>`to_char(
-	${prospects.createdAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'
-)`;
-
 export function createProspectRepository(db: Database) {
 	return {
 		// No "does it exist?" query first: two requests could both find nothing and both insert.
@@ -98,13 +93,13 @@ export function createProspectRepository(db: Database) {
 			return prospect;
 		},
 
-		async listProspects(organizationId: string, limit: number, after?: ProspectCursor) {
+		async listProspects(organizationId: string, limit: number, after?: PageCursor) {
 			const olderThanCursor =
 				after &&
-				sql`(${prospects.createdAt}, ${prospects.id}) < (${after.createdAt}::timestamptz, ${after.id}::uuid)`;
+				sql`(${prospects.createdAt}, ${prospects.id}) < (${after.time}::timestamptz, ${after.id}::uuid)`;
 
 			const rows = await db
-				.select({ ...publicColumns, createdAt: exactCreatedAt })
+				.select({ ...publicColumns, createdAt: exactTime(prospects.createdAt) })
 				.from(prospects)
 				.where(and(eq(prospects.organizationId, organizationId), olderThanCursor))
 				.orderBy(desc(prospects.createdAt), desc(prospects.id))
@@ -112,10 +107,8 @@ export function createProspectRepository(db: Database) {
 
 			const page = rows.slice(0, limit);
 			const last = page.at(-1);
-			const nextCursor: ProspectCursor | undefined =
-				rows.length > limit && last
-					? { createdAt: last.createdAt, id: last.id }
-					: undefined;
+			const nextCursor: PageCursor | undefined =
+				rows.length > limit && last ? { time: last.createdAt, id: last.id } : undefined;
 
 			return { prospects: page.map(({ createdAt, ...prospect }) => prospect), nextCursor };
 		},

@@ -3,25 +3,9 @@ import { z } from 'zod';
 import { requireAuth } from '../auth/auth.middleware.ts';
 import type { AuthService } from '../auth/auth.service.ts';
 import { prospectStage } from '../../db/schema.ts';
-import { decodeCursor, encodeCursor } from './prospects.cursor.ts';
+import { encodeCursor } from '../shared/cursor.ts';
+import { listQuerySchema } from '../shared/pagination.ts';
 import type { ProspectRepository } from './prospects.repository.ts';
-
-const cursorParameter = z
-	.string()
-	.max(200)
-	.transform((value, context) => {
-		const cursor = decodeCursor(value);
-		if (!cursor) {
-			context.addIssue({ code: 'custom', message: 'Invalid cursor' });
-			return z.NEVER;
-		}
-		return cursor;
-	});
-
-const listQuerySchema = z.object({
-	limit: z.coerce.number().int().min(1).max(100).default(50),
-	cursor: cursorParameter.optional(),
-});
 
 // Postgres cannot store NUL characters.
 const text = z

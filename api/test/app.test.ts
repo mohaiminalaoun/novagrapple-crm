@@ -23,7 +23,17 @@ const prospectRepository = {
 	listProspects: async () => ({ prospects: [], nextCursor: undefined }),
 };
 
-const server = createApp({ checkDatabase, authService, prospectRepository }).listen(0, '127.0.0.1');
+const outreachRepository = {
+	addEntry: async () => undefined,
+	listEntries: async () => undefined,
+};
+
+const server = createApp({
+	checkDatabase,
+	authService,
+	prospectRepository,
+	outreachRepository,
+}).listen(0, '127.0.0.1');
 let base = '';
 
 before(async () => {

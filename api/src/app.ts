@@ -2,6 +2,8 @@ import cookieParser from 'cookie-parser';
 import express, { type ErrorRequestHandler } from 'express';
 import { createAuthRouter } from './modules/auth/auth.routes.ts';
 import type { AuthService } from './modules/auth/auth.service.ts';
+import type { OutreachRepository } from './modules/outreach/outreach.repository.ts';
+import { createOutreachRouter } from './modules/outreach/outreach.routes.ts';
 import type { ProspectRepository } from './modules/prospects/prospects.repository.ts';
 import { createProspectRouter } from './modules/prospects/prospects.routes.ts';
 
@@ -9,9 +11,15 @@ type AppDependencies = {
 	checkDatabase: () => Promise<void>;
 	authService: AuthService;
 	prospectRepository: ProspectRepository;
+	outreachRepository: OutreachRepository;
 };
 
-export function createApp({ checkDatabase, authService, prospectRepository }: AppDependencies) {
+export function createApp({
+	checkDatabase,
+	authService,
+	prospectRepository,
+	outreachRepository,
+}: AppDependencies) {
 	const app = express();
 	app.disable('x-powered-by');
 	app.use(express.json({ limit: '100kb' }));
@@ -32,6 +40,10 @@ export function createApp({ checkDatabase, authService, prospectRepository }: Ap
 	});
 
 	app.use('/auth', createAuthRouter(authService));
+	app.use(
+		'/prospects/:prospectId/outreach',
+		createOutreachRouter(authService, outreachRepository),
+	);
 	app.use('/prospects', createProspectRouter(authService, prospectRepository));
 
 	app.use((_req, res) => {

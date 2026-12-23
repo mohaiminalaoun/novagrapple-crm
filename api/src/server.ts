@@ -3,6 +3,7 @@ import { config } from './config.ts';
 import { createDatabase } from './db/client.ts';
 import { createAuthRepository } from './modules/auth/auth.repository.ts';
 import { createAuthService } from './modules/auth/auth.service.ts';
+import { createOutreachRepository } from './modules/outreach/outreach.repository.ts';
 import { createProspectRepository } from './modules/prospects/prospects.repository.ts';
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
@@ -20,6 +21,7 @@ const app = createApp({
 	checkDatabase: database.checkConnection,
 	authService: createAuthService(createAuthRepository(database.db)),
 	prospectRepository: createProspectRepository(database.db),
+	outreachRepository: createOutreachRepository(database.db),
 });
 
 const server = app.listen(config.PORT, config.HOST, (error) => {
