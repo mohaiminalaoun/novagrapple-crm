@@ -20,6 +20,7 @@ const authService = {
 const prospectRepository = {
 	createProspect: async () => ({ status: 'no-contact' as const }),
 	findProspect: async () => undefined,
+	updateProspect: async () => undefined,
 	listProspects: async () => ({ prospects: [], nextCursor: undefined }),
 };
 
