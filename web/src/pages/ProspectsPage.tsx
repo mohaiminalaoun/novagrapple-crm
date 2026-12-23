@@ -1,34 +1,68 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { fetchAllProspects, SessionExpiredError, type ListedProspect } from '../api/prospects';
-import { Button } from '../components/Button';
+import { ButtonLink } from '../components/Button';
+import { Card } from '../components/Card';
+import { ChoiceGroup } from '../components/ChoiceGroup';
+import { FollowUpDate } from '../components/FollowUpDate';
+import { LoadError } from '../components/LoadError';
 import { PageHeader } from '../components/PageHeader';
-import { followUpLabel } from '../data/format';
-import { localDate, STAGES } from '../data/prospects';
+import { StageTag } from '../components/StageTag';
+import { localDate, STAGE_LABELS, STAGES, type Stage } from '../data/prospects';
 
-function ProspectRow({ prospect, today }: { prospect: ListedProspect; today: string }) {
-	const { id, name, gym, city, handle, phone, email, stage, followUp } = prospect;
+type RowProps = { prospect: ListedProspect; today: string };
+
+function DueRow({ prospect, today }: RowProps) {
+	const { id, name, gym, city, followUp } = prospect;
+	const url = `/prospects/${id}`;
 	return (
-		<li>
-			<Link className="row" to={`/prospects/${id}`}>
-				<span className="avatar" aria-hidden="true">
-					{name[0]}
-				</span>
-				<div className="who">
-					<strong>{name}</strong>
-					<span>{gym || city || handle || email || phone}</span>
-				</div>
-				<div className="meta">
-					<span className="stage">{stage}</span>
-					{followUp && (
-						<span className={followUp <= today ? 'due' : 'later'}>
-							{followUpLabel(followUp, today)}
-						</span>
-					)}
-				</div>
-			</Link>
+		<li className="due-row">
+			<div className="who">
+				<Link className="link" to={url}>
+					{name}
+				</Link>
+				<span>{gym || city}</span>
+			</div>
+			<FollowUpDate date={followUp} today={today} />
+			<ButtonLink
+				to={url}
+				state={{ openForm: 'outreach' }}
+				aria-label={`Log outreach with ${name}`}
+			>
+				Log outreach
+			</ButtonLink>
 		</li>
 	);
+}
+
+function ProspectRow({ prospect, today }: RowProps) {
+	const { id, name, gym, city, handle, phone, email, stage, followUp } = prospect;
+	return (
+		<tr>
+			<td className="who">
+				<Link className="row-link" to={`/prospects/${id}`}>
+					{name}
+				</Link>
+				<span>{gym || handle || email || phone}</span>
+			</td>
+			<td>
+				<StageTag stage={stage} />
+			</td>
+			<td className="city">{city}</td>
+			<td>
+				<FollowUpDate date={followUp} today={today} />
+			</td>
+		</tr>
+	);
+}
+
+function stageOptions(prospects: ListedProspect[]) {
+	const options = { '': `All ${prospects.length}` } as Record<'' | Stage, string>;
+	for (const stage of STAGES) {
+		const count = prospects.filter((p) => p.stage === stage).length;
+		options[stage] = `${STAGE_LABELS[stage]} ${count}`;
+	}
+	return options;
 }
 
 function useAllProspects() {
@@ -63,7 +97,7 @@ export function ProspectsPage() {
 	const { prospects, failed, retry } = useAllProspects();
 	const [params, setParams] = useSearchParams();
 	const query = params.get('q') ?? '';
-	const stage = params.get('stage') ?? '';
+	const stage = STAGES.find((s) => s === params.get('stage')) ?? '';
 	const today = localDate();
 
 	function setFilter(key: string, value: string) {
@@ -82,12 +116,7 @@ export function ProspectsPage() {
 	}
 
 	if (failed) {
-		return (
-			<div className="status" role="alert">
-				<p>Could not load prospects.</p>
-				<Button onClick={retry}>Try again</Button>
-			</div>
-		);
+		return <LoadError message="Could not load prospects." onRetry={retry} />;
 	}
 	if (!prospects) {
 		return <p className="status">Loading...</p>;
@@ -98,67 +127,76 @@ export function ProspectsPage() {
 		.sort((a, b) => a.followUp!.localeCompare(b.followUp!));
 
 	const needle = query.trim().toLowerCase();
-	const visible = prospects.filter(
-		(p) =>
-			(!stage || p.stage === stage) &&
-			[p.name, p.gym, p.city, p.handle, p.phone, p.email].some((v) =>
-				v.toLowerCase().includes(needle),
-			),
+	const matches = prospects.filter((p) =>
+		[p.name, p.gym, p.city, p.handle, p.phone, p.email].some((v) =>
+			v.toLowerCase().includes(needle),
+		),
 	);
+	const visible = matches.filter((p) => !stage || p.stage === stage);
 
 	return (
 		<>
 			<PageHeader
 				title="Prospects"
 				actions={
-					<Link className="button primary" to="/prospects/new">
+					<ButtonLink variant="primary" to="/prospects/new">
 						New prospect
-					</Link>
+					</ButtonLink>
 				}
 			/>
-			<section className="section" aria-labelledby="due-heading">
-				<h2 id="due-heading">Follow-ups due ({due.length})</h2>
+			<Card title="Follow-ups due" count={due.length}>
 				{due.length ? (
 					<ul>
 						{due.map((p) => (
-							<ProspectRow key={p.id} prospect={p} today={today} />
+							<DueRow key={p.id} prospect={p} today={today} />
 						))}
 					</ul>
 				) : (
-					<p className="empty">Nothing due today.</p>
+					<p className="note">Nothing due today.</p>
 				)}
-			</section>
-
-			<section className="section" aria-labelledby="all-heading">
-				<h2 id="all-heading">All prospects</h2>
-				<input
-					type="search"
-					aria-label="Search prospects"
-					placeholder="Search name, gym, city or contact"
-					value={query}
-					onChange={(e) => setFilter('q', e.target.value)}
-				/>
-				<div className="choices" role="group" aria-label="Filter by stage">
-					{['', ...STAGES].map((s) => (
-						<button
-							key={s}
-							className="choice"
-							type="button"
-							aria-pressed={stage === s}
-							onClick={() => setFilter('stage', s)}
-						>
-							{s || 'All'}
-						</button>
-					))}
+			</Card>
+			<section className="directory" aria-labelledby="all-heading">
+				<div className="directory-head">
+					<h2 id="all-heading">
+						All prospects <span className="count">{prospects.length}</span>
+					</h2>
+					<input
+						type="search"
+						aria-label="Search prospects"
+						placeholder="Search name, gym or city"
+						value={query}
+						onChange={(e) => setFilter('q', e.target.value)}
+					/>
 				</div>
+				<ChoiceGroup
+					label="Filter by stage"
+					hideLabel
+					options={stageOptions(matches)}
+					value={stage}
+					onChange={(value) => setFilter('stage', value)}
+				/>
 				{visible.length ? (
-					<ul>
-						{visible.map((p) => (
-							<ProspectRow key={p.id} prospect={p} today={today} />
-						))}
-					</ul>
+					<div className="table-frame">
+						<table>
+							<thead>
+								<tr>
+									<th scope="col">Instructor</th>
+									<th scope="col">Stage</th>
+									<th scope="col" className="city">
+										City
+									</th>
+									<th scope="col">Next follow-up</th>
+								</tr>
+							</thead>
+							<tbody>
+								{visible.map((p) => (
+									<ProspectRow key={p.id} prospect={p} today={today} />
+								))}
+							</tbody>
+						</table>
+					</div>
 				) : (
-					<p className="empty">
+					<p className="note">
 						{prospects.length
 							? 'No prospects match these filters.'
 							: 'No prospects yet.'}

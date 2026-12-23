@@ -1,6 +1,11 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { logIn } from '../api/auth';
+import { Button } from '../components/Button';
+import { Field } from '../components/Field';
+import { FormError } from '../components/FormError';
+import { PaletteToggle } from '../components/PaletteToggle';
+import { Wordmark } from '../components/Wordmark';
 import './LoginPage.css';
 
 export function LoginPage() {
@@ -25,28 +30,21 @@ export function LoginPage() {
 
 	return (
 		<div className="login">
-			<div className="login-hero">
+			<div className="login-hero" data-palette="dark">
 				<div className="login-pitch">
-					<p className="login-wordmark">Outreach System</p>
-					<p className="login-headline">Every prospect. One clear list.</p>
-					<p className="login-supporting">
-						Track outreach, keep notes and never miss a follow-up.
-					</p>
+					<Wordmark />
+					<p className="login-headline">The outreach notebook.</p>
+					<p className="login-supporting">Prospects, conversations and follow-ups.</p>
 				</div>
 			</div>
 
 			<main className="login-panel">
+				<PaletteToggle />
 				<div className="login-form">
 					<h1>Welcome back</h1>
 					<p>Sign in to manage your outreach.</p>
-					{error && (
-						<p className="login-error" role="alert">
-							{error}
-						</p>
-					)}
-					<form onSubmit={submit}>
-						<label>
-							Email address
+					<form className="form" onSubmit={submit}>
+						<Field label="Email address">
 							<input
 								type="email"
 								placeholder="you@example.com"
@@ -56,9 +54,8 @@ export function LoginPage() {
 								onChange={(e) => setEmail(e.target.value)}
 								disabled={isSubmitting}
 							/>
-						</label>
-						<label>
-							Password
+						</Field>
+						<Field label="Password">
 							<input
 								type="password"
 								placeholder="••••••••"
@@ -68,10 +65,11 @@ export function LoginPage() {
 								onChange={(e) => setPassword(e.target.value)}
 								disabled={isSubmitting}
 							/>
-						</label>
-						<button type="submit" disabled={isSubmitting}>
+						</Field>
+						<FormError message={error} />
+						<Button variant="primary" type="submit" disabled={isSubmitting}>
 							{isSubmitting ? 'Signing in...' : 'Continue'}
-						</button>
+						</Button>
 					</form>
 				</div>
 			</main>

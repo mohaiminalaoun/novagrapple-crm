@@ -1,20 +1,19 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { useLocation, useNavigate, useParams } from 'react-router';
 import { fetchProspect, SessionExpiredError } from '../api/prospects';
-import { Button } from '../components/Button';
+import { Button, ButtonLink } from '../components/Button';
+import { LoadError } from '../components/LoadError';
 import { PageHeader } from '../components/PageHeader';
-import { followUpLabel } from '../data/format';
+import { StageTag } from '../components/StageTag';
 import { instagramDmUrl } from '../data/instagram';
 import { localDate } from '../data/prospects';
+import { FollowUpCard } from './FollowUpCard';
 import { OutreachSection } from './OutreachSection';
-import { StandingForm } from './StandingForm';
+import { ProfileCard } from './ProfileCard';
 
-const addedTime = new Intl.DateTimeFormat('en-US', {
-	month: 'short',
-	day: 'numeric',
-});
+type OpenForm = 'outreach' | 'stage' | 'followUp';
 
-type ProspectDetail = NonNullable<Awaited<ReturnType<typeof fetchProspect>>>;
+export type ProspectDetail = NonNullable<Awaited<ReturnType<typeof fetchProspect>>>;
 
 function useProspect(id: string) {
 	const navigate = useNavigate();
@@ -45,21 +44,16 @@ function useProspect(id: string) {
 	return { prospect, failed, reload: () => setAttempt((current) => current + 1) };
 }
 
-const back = { to: '/prospects', label: 'Prospects' };
+const back = { to: '/prospects', label: 'Back to prospects' };
 
 export function ProspectDetailPage() {
 	const { id } = useParams();
 	const { prospect, failed, reload } = useProspect(id!);
 	const today = localDate();
-	const [openForm, setOpenForm] = useState<'outreach' | 'standing'>();
+	const [openForm, setOpenForm] = useState<OpenForm | undefined>(useLocation().state?.openForm);
 
 	if (failed) {
-		return (
-			<div className="status" role="alert">
-				<p>Could not load this prospect.</p>
-				<Button onClick={reload}>Try again</Button>
-			</div>
-		);
+		return <LoadError message="Could not load this prospect." onRetry={reload} />;
 	}
 	if (prospect === undefined) {
 		return <p className="status">Loading...</p>;
@@ -68,25 +62,18 @@ export function ProspectDetailPage() {
 		return <PageHeader back={back} title="Prospect not found" />;
 	}
 
-	const { name, gym, city, handle, phone, email, stage, followUp, addedAt } = prospect;
+	const { name, gym, city, handle, stage, followUp } = prospect;
 	const dmUrl = instagramDmUrl(handle);
-	// Only one gold button may show, and the open form brings its own.
-	const dmVariant = openForm ? 'outline' : 'primary';
+	const closeForm = () => setOpenForm(undefined);
 
 	const details = (
 		<>
-			<span className="stage">{stage}</span>{' '}
-			{[gym, city, handle, phone, email].filter(Boolean).join(' · ')} · Added{' '}
-			<time dateTime={addedAt}>{addedTime.format(new Date(addedAt))}</time>
+			<StageTag stage={stage} />
+			<span>{[gym, city].filter(Boolean).join(', ')}</span>
 		</>
 	);
 	const actions = (
 		<>
-			{dmUrl && (
-				<a className={`button ${dmVariant}`} href={dmUrl} target="_blank" rel="noreferrer">
-					Open Instagram DM
-				</a>
-			)}
 			{!openForm && (
 				<Button
 					variant={dmUrl ? 'outline' : 'primary'}
@@ -95,46 +82,50 @@ export function ProspectDetailPage() {
 					Log outreach
 				</Button>
 			)}
+			{dmUrl && (
+				<ButtonLink
+					// Keep the open form's submit action prominent.
+					variant={openForm ? 'outline' : 'primary'}
+					to={dmUrl}
+					target="_blank"
+					rel="noreferrer"
+				>
+					Open Instagram DM
+				</ButtonLink>
+			)}
 		</>
 	);
 
 	return (
 		<>
 			<PageHeader back={back} title={name} details={details} actions={actions} />
-			<section className="section" aria-labelledby="follow-up-heading">
-				<h2 id="follow-up-heading">Next follow-up</h2>
-				<p className={followUp && followUp <= today ? 'due' : 'empty'}>
-					{followUp ? followUpLabel(followUp, today) : 'None scheduled.'}
-				</p>
-				{openForm === 'standing' ? (
-					<StandingForm
+			<div className="record-grid">
+				<div className="stack">
+					<FollowUpCard
 						key={prospect.id}
-						prospectId={prospect.id}
-						stage={stage}
-						followUp={followUp}
+						prospect={prospect}
+						today={today}
+						editing={openForm === 'outreach' ? undefined : openForm}
+						onReschedule={() => setOpenForm('followUp')}
 						onSaved={() => {
 							reload();
-							setOpenForm(undefined);
+							closeForm();
 						}}
-						onCancel={() => setOpenForm(undefined)}
+						onCancel={closeForm}
 					/>
-				) : (
-					!openForm && (
-						<Button onClick={() => setOpenForm('standing')}>
-							Change stage or follow-up
-						</Button>
-					)
-				)}
-			</section>
-			<OutreachSection
-				key={prospect.id}
-				prospectId={prospect.id}
-				stage={stage}
-				followUp={followUp}
-				isLogging={openForm === 'outreach'}
-				onSaved={reload}
-				onClose={() => setOpenForm(undefined)}
-			/>
+					<ProfileCard prospect={prospect} onChangeStage={() => setOpenForm('stage')} />
+				</div>
+				<OutreachSection
+					key={prospect.id}
+					prospectId={prospect.id}
+					name={name}
+					stage={stage}
+					followUp={followUp}
+					isLogging={openForm === 'outreach'}
+					onSaved={reload}
+					onClose={closeForm}
+				/>
+			</div>
 		</>
 	);
 }

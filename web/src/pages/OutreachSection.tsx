@@ -11,9 +11,13 @@ import {
 } from '../api/outreach';
 import { SessionExpiredError } from '../api/prospects';
 import { Button } from '../components/Button';
+import { Card } from '../components/Card';
 import { ChoiceGroup } from '../components/ChoiceGroup';
 import { Field } from '../components/Field';
-import { localDate, STAGES, type Stage } from '../data/prospects';
+import { FormError } from '../components/FormError';
+import { LoadError } from '../components/LoadError';
+import { StageField } from '../components/StageField';
+import { localDate, type Stage } from '../data/prospects';
 import { suggestFollowUp, suggestStage } from '../data/standing';
 
 const DIRECTIONS: Record<Direction, string> = {
@@ -25,10 +29,24 @@ const TIMINGS = { now: 'Now', earlier: 'Earlier' };
 
 type Timing = keyof typeof TIMINGS;
 
-const entryTime = new Intl.DateTimeFormat('en-US', {
-	dateStyle: 'medium',
-	timeStyle: 'short',
-});
+const CONTACT_VERBS: Record<Channel, string> = {
+	instagram: 'messaged on Instagram',
+	email: 'emailed',
+	phone: 'got in touch by phone',
+	in_person: 'talked in person',
+	other: 'got in touch',
+};
+
+function formatEntryTime(occurredAt: string) {
+	const date = new Date(occurredAt);
+	return date.toLocaleString('en-US', {
+		year: date.getFullYear() === new Date().getFullYear() ? undefined : 'numeric',
+		month: 'short',
+		day: 'numeric',
+		hour: 'numeric',
+		minute: '2-digit',
+	});
+}
 
 function useOutreach(prospectId: string) {
 	const navigate = useNavigate();
@@ -141,7 +159,7 @@ function OutreachForm({ prospectId, stage, followUp, onAdded, onCancel }: Outrea
 	}
 
 	return (
-		<form className="card" aria-label="Log outreach" onSubmit={submit}>
+		<form className="form" aria-label="Log outreach" onSubmit={submit}>
 			<ChoiceGroup
 				label="Direction"
 				options={DIRECTIONS}
@@ -178,13 +196,7 @@ function OutreachForm({ prospectId, stage, followUp, onAdded, onCancel }: Outrea
 					onChange={(e) => setNote(e.target.value)}
 				/>
 			</Field>
-			<Field label="Stage">
-				<select value={nextStage} onChange={(e) => setChosenStage(e.target.value as Stage)}>
-					{STAGES.map((option) => (
-						<option key={option}>{option}</option>
-					))}
-				</select>
-			</Field>
+			<StageField value={nextStage} onChange={setChosenStage} />
 			<Field label="Next follow-up">
 				<input
 					type="date"
@@ -192,11 +204,7 @@ function OutreachForm({ prospectId, stage, followUp, onAdded, onCancel }: Outrea
 					onChange={(e) => setChosenFollowUp(e.target.value)}
 				/>
 			</Field>
-			{error && (
-				<p className="due" role="alert">
-					{error}
-				</p>
-			)}
+			<FormError message={error} />
 			<div className="actions">
 				<Button variant="primary" type="submit" disabled={saving}>
 					{saving ? 'Saving...' : 'Save'}
@@ -207,22 +215,26 @@ function OutreachForm({ prospectId, stage, followUp, onAdded, onCancel }: Outrea
 	);
 }
 
-function Entry({ entry }: { entry: OutreachEntry }) {
+function Entry({ entry, firstName }: { entry: OutreachEntry; firstName: string }) {
 	const { direction, channel, occurredAt, message, note } = entry;
 	return (
 		<li className="entry">
-			<p>
-				<strong>{direction === 'sent' ? 'Sent' : 'Received'}</strong> · {CHANNELS[channel]}
-			</p>
-			{message && <p>{message}</p>}
+			<div className="entry-head">
+				<p>
+					<strong>{direction === 'sent' ? 'We' : firstName}</strong>{' '}
+					{CONTACT_VERBS[channel]}
+				</p>
+				<time dateTime={occurredAt}>{formatEntryTime(occurredAt)}</time>
+			</div>
+			{message && <p className="message">{message}</p>}
 			{note && <p className="note">Note: {note}</p>}
-			<time dateTime={occurredAt}>{entryTime.format(new Date(occurredAt))}</time>
 		</li>
 	);
 }
 
 type OutreachSectionProps = Standing & {
 	prospectId: string;
+	name: string;
 	isLogging: boolean;
 	onSaved: () => void;
 	onClose: () => void;
@@ -230,6 +242,7 @@ type OutreachSectionProps = Standing & {
 
 export function OutreachSection({
 	prospectId,
+	name,
 	stage,
 	followUp,
 	isLogging,
@@ -237,6 +250,7 @@ export function OutreachSection({
 	onClose,
 }: OutreachSectionProps) {
 	const { page, failed, loadingOlder, loadOlder, reload } = useOutreach(prospectId);
+	const firstName = name.trim().split(/\s+/)[0]!;
 
 	function handleAdded() {
 		reload();
@@ -245,37 +259,37 @@ export function OutreachSection({
 	}
 
 	return (
-		<section className="section" aria-labelledby="outreach-heading">
-			<h2 id="outreach-heading">History</h2>
+		<div className="stack">
 			{isLogging && (
-				<OutreachForm
-					prospectId={prospectId}
-					stage={stage}
-					followUp={followUp}
-					onAdded={handleAdded}
-					onCancel={onClose}
-				/>
+				<Card title="Log outreach">
+					<OutreachForm
+						prospectId={prospectId}
+						stage={stage}
+						followUp={followUp}
+						onAdded={handleAdded}
+						onCancel={onClose}
+					/>
+				</Card>
 			)}
-			{failed && (
-				<div role="alert">
-					<p className="due">Could not load the history.</p>
-					<Button onClick={reload}>Try again</Button>
-				</div>
-			)}
-			{!page && !failed && <p className="empty">Loading...</p>}
-			{page && !page.entries.length && <p className="empty">Nothing logged yet.</p>}
-			{page && page.entries.length > 0 && (
-				<ul>
-					{page.entries.map((entry) => (
-						<Entry key={entry.id} entry={entry} />
-					))}
-				</ul>
-			)}
-			{page?.nextCursor && (
-				<Button onClick={loadOlder} disabled={loadingOlder}>
-					{loadingOlder ? 'Loading...' : 'Load older'}
-				</Button>
-			)}
-		</section>
+			<Card title="History">
+				{failed && <LoadError message="Could not load the history." onRetry={reload} />}
+				{!page && !failed && <p className="note">Loading...</p>}
+				{page && !page.entries.length && <p className="note">Nothing logged yet.</p>}
+				{page && page.entries.length > 0 && (
+					<ul>
+						{page.entries.map((entry) => (
+							<Entry key={entry.id} entry={entry} firstName={firstName} />
+						))}
+					</ul>
+				)}
+				{page?.nextCursor && (
+					<div className="actions">
+						<Button onClick={loadOlder} disabled={loadingOlder}>
+							{loadingOlder ? 'Loading...' : 'Load older'}
+						</Button>
+					</div>
+				)}
+			</Card>
+		</div>
 	);
 }

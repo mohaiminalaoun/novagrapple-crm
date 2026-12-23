@@ -1,6 +1,8 @@
 import { useState } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router';
+import { Link, NavLink, Outlet, useNavigate } from 'react-router';
 import { logOut } from './api/auth';
+import { PaletteToggle } from './components/PaletteToggle';
+import { Wordmark } from './components/Wordmark';
 
 export function Layout() {
 	const navigate = useNavigate();
@@ -17,13 +19,16 @@ export function Layout() {
 
 	return (
 		<div className="shell">
-			<header className="topbar">
-				<span className="wordmark">Outreach System</span>
+			<header className="topbar" data-palette="dark">
+				<Link className="home" to="/prospects">
+					<Wordmark />
+				</Link>
 				<nav aria-label="Main">
 					<NavLink to="/prospects">Prospects</NavLink>
 					<button type="button" onClick={handleLogOut}>
 						{hasLogOutFailed ? 'Log out failed, retry' : 'Log out'}
 					</button>
+					<PaletteToggle />
 				</nav>
 			</header>
 			<main>

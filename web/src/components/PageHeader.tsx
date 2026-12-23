@@ -13,13 +13,13 @@ export function PageHeader({ title, back, details, actions }: PageHeaderProps) {
 		<header className="page-header">
 			{back && (
 				<Link className="back" to={back.to}>
-					← {back.label}
+					{back.label}
 				</Link>
 			)}
 			<div className="page-title">
 				<div>
 					<h1>{title}</h1>
-					{details && <p className="note">{details}</p>}
+					{details && <div className="page-details">{details}</div>}
 				</div>
 				{actions && <div className="actions">{actions}</div>}
 			</div>

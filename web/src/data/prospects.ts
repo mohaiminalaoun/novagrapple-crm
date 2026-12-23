@@ -3,6 +3,15 @@ export const STAGES = ['New', 'Contacted', 'Replied', 'Interested', 'Won', 'Lost
 
 export type Stage = (typeof STAGES)[number];
 
+export const STAGE_LABELS: Record<Stage, string> = {
+	New: 'New',
+	Contacted: 'Contacted',
+	Replied: 'Replied',
+	Interested: 'Interested',
+	Won: 'Signed up',
+	Lost: 'Not interested',
+};
+
 export interface Note {
 	id: string;
 	text: string;

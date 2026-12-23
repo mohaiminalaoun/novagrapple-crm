@@ -3,7 +3,15 @@
 	<head>
 		<meta charset="UTF-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-		<title>Outreach System</title>
+		<title>NovaGrapple Outreach</title>
+		<script>
+			// Runs before the first paint, so a saved light palette does not flash dark.
+			try {
+				if (localStorage.getItem('ng-app-palette') === 'light') {
+					document.documentElement.dataset.palette = 'light';
+				}
+			} catch {}
+		</script>
 		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 		<link
 			rel="stylesheet"
