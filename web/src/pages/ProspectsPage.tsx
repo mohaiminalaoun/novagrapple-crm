@@ -123,7 +123,7 @@ export function ProspectsPage() {
 	}
 
 	const due = prospects
-		.filter((p) => p.followUp && p.followUp <= today && p.stage !== 'Won' && p.stage !== 'Lost')
+		.filter((p) => p.followUp && p.followUp <= today)
 		.sort((a, b) => a.followUp!.localeCompare(b.followUp!));
 
 	const needle = query.trim().toLowerCase();

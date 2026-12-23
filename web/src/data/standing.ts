@@ -17,7 +17,8 @@ type FollowUpContext = {
 	direction: Direction;
 	currentStage: Stage;
 	nextStage: Stage;
-	today: string;
+	/** Local calendar date the outreach happened, or empty if not chosen yet. */
+	occurredOn: string;
 };
 
 export function suggestFollowUp({
@@ -25,10 +26,10 @@ export function suggestFollowUp({
 	direction,
 	currentStage,
 	nextStage,
-	today,
+	occurredOn,
 }: FollowUpContext): string {
-	// A sent message answers a follow-up that was due.
-	const isAnswered = direction === 'sent' && current !== null && current <= today;
+	// A sent message answers a follow-up only if it was already due when the message went out.
+	const isAnswered = direction === 'sent' && current !== null && current <= occurredOn;
 	if (closesLead(currentStage, nextStage) || isAnswered) {
 		return '';
 	}

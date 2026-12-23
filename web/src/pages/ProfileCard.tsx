@@ -15,7 +15,10 @@ function ProfileRow({ label, children }: { label: string; children: ReactNode })
 	);
 }
 
-type ProfileCardProps = { prospect: ProspectDetail; onChangeStage: () => void };
+type ProfileCardProps = {
+	prospect: ProspectDetail; /** Left out while a form is open, so switching cannot discard it. */
+	onChangeStage?: () => void;
+};
 
 export function ProfileCard({ prospect, onChangeStage }: ProfileCardProps) {
 	const { stage, handle, phone, email, addedAt } = prospect;
@@ -26,14 +29,16 @@ export function ProfileCard({ prospect, onChangeStage }: ProfileCardProps) {
 			<dl>
 				<ProfileRow label="Stage">
 					{STAGE_LABELS[stage]}{' '}
-					<button
-						className="link"
-						type="button"
-						aria-label="Change stage"
-						onClick={onChangeStage}
-					>
-						Change
-					</button>
+					{onChangeStage && (
+						<button
+							className="link"
+							type="button"
+							aria-label="Change stage"
+							onClick={onChangeStage}
+						>
+							Change
+						</button>
+					)}
 				</ProfileRow>
 				{username && (
 					<ProfileRow label="Instagram">

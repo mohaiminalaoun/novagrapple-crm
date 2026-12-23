@@ -14,18 +14,21 @@ type FollowUpCardProps = {
 	today: string;
 	/** The field to edit first, when the form is open. */
 	editing?: 'stage' | 'followUp';
+	/** Hides the actions while another form is open, so they cannot discard it. */
+	locked: boolean;
 	onReschedule: () => void;
-	onSaved: () => void;
-	onCancel: () => void;
+	onChanged: () => void;
+	onClose: () => void;
 };
 
 export function FollowUpCard({
 	prospect,
 	today,
 	editing,
+	locked,
 	onReschedule,
-	onSaved,
-	onCancel,
+	onChanged,
+	onClose,
 }: FollowUpCardProps) {
 	const { id, stage, followUp } = prospect;
 	const navigate = useNavigate();
@@ -38,7 +41,7 @@ export function FollowUpCard({
 		setSaving(true);
 		try {
 			await updateProspect(id, { followUp: null });
-			onSaved();
+			onChanged();
 		} catch (caught) {
 			if (caught instanceof SessionExpiredError) {
 				navigate('/login', { replace: true });
@@ -58,8 +61,11 @@ export function FollowUpCard({
 					stage={stage}
 					followUp={followUp}
 					focusOn={editing}
-					onSaved={onSaved}
-					onCancel={onCancel}
+					onSaved={() => {
+						onChanged();
+						onClose();
+					}}
+					onCancel={onClose}
 				/>
 			</Card>
 		);
@@ -73,14 +79,16 @@ export function FollowUpCard({
 				<p className="note">None scheduled.</p>
 			)}
 			<FormError message={error} />
-			<div className="actions">
-				{followUp && (
-					<Button onClick={markDone} disabled={saving}>
-						{saving ? 'Saving...' : 'Mark done'}
-					</Button>
-				)}
-				<Button onClick={onReschedule}>{followUp ? 'Reschedule' : 'Schedule'}</Button>
-			</div>
+			{!locked && (
+				<div className="actions">
+					{followUp && (
+						<Button onClick={markDone} disabled={saving}>
+							{saving ? 'Saving...' : 'Mark done'}
+						</Button>
+					)}
+					<Button onClick={onReschedule}>{followUp ? 'Reschedule' : 'Schedule'}</Button>
+				</div>
+			)}
 		</Card>
 	);
 }

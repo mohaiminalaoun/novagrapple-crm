@@ -127,7 +127,8 @@ function OutreachForm({ prospectId, stage, followUp, onAdded, onCancel }: Outrea
 			direction,
 			currentStage: stage,
 			nextStage,
-			today: localDate(),
+			// The input's value starts with its local date.
+			occurredOn: timing === 'earlier' ? when.slice(0, 10) : localDate(),
 		});
 
 	async function submit(event: SubmitEvent<HTMLFormElement>) {
