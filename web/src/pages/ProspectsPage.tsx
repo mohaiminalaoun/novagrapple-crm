@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { fetchAllProspects, SessionExpiredError, type ListedProspect } from '../api/prospects';
+import { Button } from '../components/Button';
+import { PageHeader } from '../components/PageHeader';
 import { followUpLabel } from '../data/format';
 import { localDate, STAGES } from '../data/prospects';
 
@@ -14,8 +16,7 @@ function ProspectRow({ prospect, today }: { prospect: ListedProspect; today: str
 				</span>
 				<div className="who">
 					<strong>{name}</strong>
-					<span>{[gym, city].filter(Boolean).join(' · ')}</span>
-					<span>{handle || email || phone}</span>
+					<span>{gym || city || handle || email || phone}</span>
 				</div>
 				<div className="meta">
 					<span className="stage">{stage}</span>
@@ -84,9 +85,7 @@ export function ProspectsPage() {
 		return (
 			<div className="status" role="alert">
 				<p>Could not load prospects.</p>
-				<button type="button" onClick={retry}>
-					Try again
-				</button>
+				<Button onClick={retry}>Try again</Button>
 			</div>
 		);
 	}
@@ -109,13 +108,15 @@ export function ProspectsPage() {
 
 	return (
 		<>
-			<div className="heading">
-				<h1>Prospects</h1>
-				<Link className="primary" to="/prospects/new">
-					New prospect
-				</Link>
-			</div>
-			<section className="stack" aria-labelledby="due-heading">
+			<PageHeader
+				title="Prospects"
+				actions={
+					<Link className="button primary" to="/prospects/new">
+						New prospect
+					</Link>
+				}
+			/>
+			<section className="section" aria-labelledby="due-heading">
 				<h2 id="due-heading">Follow-ups due ({due.length})</h2>
 				{due.length ? (
 					<ul>
@@ -124,11 +125,11 @@ export function ProspectsPage() {
 						))}
 					</ul>
 				) : (
-					<p className="empty">You're all caught up.</p>
+					<p className="empty">Nothing due today.</p>
 				)}
 			</section>
 
-			<section className="stack" aria-labelledby="all-heading">
+			<section className="section" aria-labelledby="all-heading">
 				<h2 id="all-heading">All prospects</h2>
 				<input
 					type="search"
@@ -137,10 +138,11 @@ export function ProspectsPage() {
 					value={query}
 					onChange={(e) => setFilter('q', e.target.value)}
 				/>
-				<div className="chips" role="group" aria-label="Filter by stage">
+				<div className="choices" role="group" aria-label="Filter by stage">
 					{['', ...STAGES].map((s) => (
 						<button
 							key={s}
+							className="choice"
 							type="button"
 							aria-pressed={stage === s}
 							onClick={() => setFilter('stage', s)}

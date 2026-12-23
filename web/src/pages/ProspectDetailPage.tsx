@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
 import { fetchProspect, SessionExpiredError } from '../api/prospects';
+import { Button } from '../components/Button';
+import { PageHeader } from '../components/PageHeader';
 import { followUpLabel } from '../data/format';
 import { instagramDmUrl } from '../data/instagram';
 import { localDate } from '../data/prospects';
 import { OutreachSection } from './OutreachSection';
 
 const addedTime = new Intl.DateTimeFormat('en-US', {
-	dateStyle: 'medium',
-	timeStyle: 'short',
+	month: 'short',
+	day: 'numeric',
 });
 
 type ProspectDetail = NonNullable<Awaited<ReturnType<typeof fetchProspect>>>;
@@ -41,24 +43,19 @@ function useProspect(id: string) {
 	return { prospect, failed, retry: () => setAttempt((current) => current + 1) };
 }
 
-const back = (
-	<Link className="back" to="/prospects">
-		← Prospects
-	</Link>
-);
+const back = { to: '/prospects', label: 'Prospects' };
 
 export function ProspectDetailPage() {
 	const { id } = useParams();
 	const { prospect, failed, retry } = useProspect(id!);
 	const today = localDate();
+	const [isLogging, setIsLogging] = useState(false);
 
 	if (failed) {
 		return (
 			<div className="status" role="alert">
 				<p>Could not load this prospect.</p>
-				<button type="button" onClick={retry}>
-					Try again
-				</button>
+				<Button onClick={retry}>Try again</Button>
 			</div>
 		);
 	}
@@ -66,43 +63,51 @@ export function ProspectDetailPage() {
 		return <p className="status">Loading...</p>;
 	}
 	if (prospect === null) {
-		return (
-			<>
-				{back}
-				<h1>Prospect not found</h1>
-			</>
-		);
+		return <PageHeader back={back} title="Prospect not found" />;
 	}
 
 	const { name, gym, city, handle, phone, email, stage, followUp, addedAt } = prospect;
 	const dmUrl = instagramDmUrl(handle);
+	// Only one gold button may show, and the open form brings its own.
+	const dmVariant = isLogging ? 'outline' : 'primary';
+
+	const details = (
+		<>
+			<span className="stage">{stage}</span>{' '}
+			{[gym, city, handle, phone, email].filter(Boolean).join(' · ')} · Added{' '}
+			<time dateTime={addedAt}>{addedTime.format(new Date(addedAt))}</time>
+		</>
+	);
+	const actions = (
+		<>
+			{dmUrl && (
+				<a className={`button ${dmVariant}`} href={dmUrl} target="_blank" rel="noreferrer">
+					Open Instagram DM
+				</a>
+			)}
+			{!isLogging && (
+				<Button variant={dmUrl ? 'outline' : 'primary'} onClick={() => setIsLogging(true)}>
+					Log outreach
+				</Button>
+			)}
+		</>
+	);
 
 	return (
 		<>
-			{back}
-			<h1>{name}</h1>
-			<p className="note">
-				{[gym, city, handle, phone, email].filter(Boolean).join(' · ')} ·{' '}
-				<span className="stage">{stage}</span>
-			</p>
-			<p className="note">
-				Added <time dateTime={addedAt}>{addedTime.format(new Date(addedAt))}</time>
-			</p>
-			{dmUrl && (
-				<p>
-					<a className="primary" href={dmUrl} target="_blank" rel="noreferrer">
-						Open Instagram DM
-					</a>
-				</p>
-			)}
-
-			<section className="card" aria-labelledby="follow-up-heading">
+			<PageHeader back={back} title={name} details={details} actions={actions} />
+			<section className="section" aria-labelledby="follow-up-heading">
 				<h2 id="follow-up-heading">Next follow-up</h2>
 				<p className={followUp && followUp <= today ? 'due' : 'empty'}>
 					{followUp ? followUpLabel(followUp, today) : 'None scheduled.'}
 				</p>
 			</section>
-			<OutreachSection key={prospect.id} prospectId={prospect.id} />
+			<OutreachSection
+				key={prospect.id}
+				prospectId={prospect.id}
+				isLogging={isLogging}
+				onLogged={() => setIsLogging(false)}
+			/>
 		</>
 	);
 }

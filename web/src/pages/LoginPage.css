@@ -88,7 +88,7 @@
 	font-weight: 400;
 	background: #161616;
 	border: 1px solid var(--login-ink-muted);
-	border-radius: 8px;
+	border-radius: var(--radius);
 }
 .login-form input:focus {
 	border-color: var(--login-accent);
@@ -96,12 +96,18 @@
 .login-form button {
 	width: 100%;
 	height: 44px;
+	font: inherit;
+	cursor: pointer;
 	font-size: 0.875rem;
 	font-weight: 600;
 	color: var(--login-bg);
 	background: var(--login-accent);
 	border: 0;
-	border-radius: 8px;
+	border-radius: var(--radius);
+}
+.login-form button:disabled {
+	opacity: 0.4;
+	cursor: default;
 }
 .login-form button:hover:enabled {
 	background: var(--login-accent-hover);
@@ -113,7 +119,7 @@
 	line-height: 1.25rem;
 	color: #d16a5c;
 	background: rgb(196 87 74 / 0.12);
-	border-radius: 8px;
+	border-radius: var(--radius);
 }
 
 @media (min-width: 640px) {

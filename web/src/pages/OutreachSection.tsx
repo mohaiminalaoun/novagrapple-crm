@@ -10,6 +10,18 @@ import {
 	type OutreachPage,
 } from '../api/outreach';
 import { SessionExpiredError } from '../api/prospects';
+import { Button } from '../components/Button';
+import { ChoiceGroup } from '../components/ChoiceGroup';
+import { Field } from '../components/Field';
+
+const DIRECTIONS: Record<Direction, string> = {
+	sent: 'Sent by you',
+	received: 'Received from them',
+};
+
+const TIMINGS = { now: 'Now', earlier: 'Earlier' };
+
+type Timing = keyof typeof TIMINGS;
 
 const entryTime = new Intl.DateTimeFormat('en-US', {
 	dateStyle: 'medium',
@@ -65,10 +77,13 @@ function useOutreach(prospectId: string) {
 	return { page, failed, loadingOlder, loadOlder, reload };
 }
 
-function OutreachForm({ prospectId, onAdded }: { prospectId: string; onAdded: () => void }) {
+type OutreachFormProps = { prospectId: string; onAdded: () => void; onCancel: () => void };
+
+function OutreachForm({ prospectId, onAdded, onCancel }: OutreachFormProps) {
 	const navigate = useNavigate();
 	const [channel, setChannel] = useState<Channel>('instagram');
 	const [direction, setDirection] = useState<Direction>('sent');
+	const [timing, setTiming] = useState<Timing>('now');
 	const [when, setWhen] = useState('');
 	const [message, setMessage] = useState('');
 	const [note, setNote] = useState('');
@@ -84,13 +99,10 @@ function OutreachForm({ prospectId, onAdded }: { prospectId: string; onAdded: ()
 				channel,
 				direction,
 				// The input gives local time; the API expects UTC.
-				occurredAt: when ? new Date(when).toISOString() : undefined,
+				occurredAt: timing === 'earlier' ? new Date(when).toISOString() : undefined,
 				message,
 				note,
 			});
-			setWhen('');
-			setMessage('');
-			setNote('');
 			onAdded();
 		} catch (caught) {
 			if (caught instanceof SessionExpiredError) {
@@ -103,37 +115,26 @@ function OutreachForm({ prospectId, onAdded }: { prospectId: string; onAdded: ()
 	}
 
 	return (
-		<form onSubmit={submit}>
-			<label>
-				Direction
-				<select
-					value={direction}
-					onChange={(e) => setDirection(e.target.value as Direction)}
-				>
-					<option value="sent">Sent by you</option>
-					<option value="received">Received from them</option>
-				</select>
-			</label>
-			<label>
-				Channel
-				<select value={channel} onChange={(e) => setChannel(e.target.value as Channel)}>
-					{Object.entries(CHANNELS).map(([value, label]) => (
-						<option key={value} value={value}>
-							{label}
-						</option>
-					))}
-				</select>
-			</label>
-			<label>
-				When (leave blank for now)
-				<input
-					type="datetime-local"
-					value={when}
-					onChange={(e) => setWhen(e.target.value)}
-				/>
-			</label>
-			<label>
-				Message
+		<form className="card" aria-label="Log outreach" onSubmit={submit}>
+			<ChoiceGroup
+				label="Direction"
+				options={DIRECTIONS}
+				value={direction}
+				onChange={setDirection}
+			/>
+			<ChoiceGroup label="Channel" options={CHANNELS} value={channel} onChange={setChannel} />
+			<ChoiceGroup label="When" options={TIMINGS} value={timing} onChange={setTiming} />
+			{timing === 'earlier' && (
+				<Field label="Date and time">
+					<input
+						type="datetime-local"
+						required
+						value={when}
+						onChange={(e) => setWhen(e.target.value)}
+					/>
+				</Field>
+			)}
+			<Field label="Message">
 				<textarea
 					placeholder="Hi Jordan, are you taking new students?"
 					rows={3}
@@ -141,9 +142,8 @@ function OutreachForm({ prospectId, onAdded }: { prospectId: string; onAdded: ()
 					value={message}
 					onChange={(e) => setMessage(e.target.value)}
 				/>
-			</label>
-			<label>
-				Note
+			</Field>
+			<Field label="Note">
 				<textarea
 					placeholder="Seemed interested, try again after New Year"
 					rows={2}
@@ -151,15 +151,18 @@ function OutreachForm({ prospectId, onAdded }: { prospectId: string; onAdded: ()
 					value={note}
 					onChange={(e) => setNote(e.target.value)}
 				/>
-			</label>
+			</Field>
 			{error && (
 				<p className="due" role="alert">
 					{error}
 				</p>
 			)}
-			<button className="primary" type="submit" disabled={saving}>
-				{saving ? 'Saving...' : 'Log it'}
-			</button>
+			<div className="actions">
+				<Button variant="primary" type="submit" disabled={saving}>
+					{saving ? 'Saving...' : 'Save'}
+				</Button>
+				<Button onClick={onCancel}>Cancel</Button>
+			</div>
 		</form>
 	);
 }
@@ -178,19 +181,26 @@ function Entry({ entry }: { entry: OutreachEntry }) {
 	);
 }
 
-export function OutreachSection({ prospectId }: { prospectId: string }) {
+type OutreachSectionProps = { prospectId: string; isLogging: boolean; onLogged: () => void };
+
+export function OutreachSection({ prospectId, isLogging, onLogged }: OutreachSectionProps) {
 	const { page, failed, loadingOlder, loadOlder, reload } = useOutreach(prospectId);
 
+	function handleAdded() {
+		reload();
+		onLogged();
+	}
+
 	return (
-		<section className="card" aria-labelledby="outreach-heading">
-			<h2 id="outreach-heading">Outreach</h2>
-			<OutreachForm prospectId={prospectId} onAdded={reload} />
+		<section className="section" aria-labelledby="outreach-heading">
+			<h2 id="outreach-heading">History</h2>
+			{isLogging && (
+				<OutreachForm prospectId={prospectId} onAdded={handleAdded} onCancel={onLogged} />
+			)}
 			{failed && (
 				<div role="alert">
 					<p className="due">Could not load the history.</p>
-					<button type="button" onClick={reload}>
-						Try again
-					</button>
+					<Button onClick={reload}>Try again</Button>
 				</div>
 			)}
 			{!page && !failed && <p className="empty">Loading...</p>}
@@ -203,9 +213,9 @@ export function OutreachSection({ prospectId }: { prospectId: string }) {
 				</ul>
 			)}
 			{page?.nextCursor && (
-				<button type="button" onClick={loadOlder} disabled={loadingOlder}>
+				<Button onClick={loadOlder} disabled={loadingOlder}>
 					{loadingOlder ? 'Loading...' : 'Load older'}
-				</button>
+				</Button>
 			)}
 		</section>
 	);
