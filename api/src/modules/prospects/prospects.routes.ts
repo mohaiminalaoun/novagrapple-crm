@@ -72,6 +72,22 @@ export function createProspectRouter(
 		});
 	});
 
+	router.get('/:id', async (req, res) => {
+		const id = z.uuid().safeParse(req.params.id);
+		const { organizationId } = res.locals.auth;
+		const prospect = id.success
+			? await prospectRepository.findProspect(organizationId, id.data)
+			: undefined;
+		// The same answer for a missing and a foreign prospect, so IDs reveal nothing.
+		if (!prospect) {
+			res.status(404).json({ error: 'Prospect not found' });
+			return;
+		}
+
+		res.set('Cache-Control', 'no-store');
+		res.json({ prospect });
+	});
+
 	// Runs for POST /prospects, after requireAuth.
 	router.post('/', async (req, res) => {
 		// safeParse reports success or failure instead of throwing; parsed.data is the cleaned input.

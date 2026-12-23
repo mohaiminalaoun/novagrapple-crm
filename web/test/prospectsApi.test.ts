@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import { afterEach, mock, test } from 'node:test';
-import { fetchAllProspects, SessionExpiredError } from '../src/api/prospects.ts';
+import {
+	createProspect,
+	CreateProspectError,
+	fetchAllProspects,
+	SessionExpiredError,
+} from '../src/api/prospects.ts';
 
 const apiProspect = {
 	id: '1',
@@ -60,4 +65,39 @@ test('an expired session and a server error are told apart', async () => {
 
 	fetchMock.mock.mockImplementation(async () => new Response(null, { status: 500 }));
 	await assert.rejects(fetchAllProspects(), /status 500/);
+});
+
+const newProspect = {
+	name: 'Alex Sample',
+	gym: '',
+	city: '',
+	handle: '@example_alex',
+	phone: '',
+	email: '',
+	stage: 'Contacted',
+} as const;
+
+test('a new prospect is posted to the API with a lowercase stage', async () => {
+	const fetchMock = mock.method(globalThis, 'fetch', async () =>
+		Response.json({ prospect: apiProspect }, { status: 201 }),
+	);
+
+	assert.equal(await createProspect(newProspect), '1');
+
+	const [url, options] = fetchMock.mock.calls[0].arguments as unknown as [string, RequestInit];
+	assert.equal(url, '/api/prospects');
+	assert.equal(options.method, 'POST');
+	assert.deepEqual(JSON.parse(options.body as string), { ...newProspect, stage: 'contacted' });
+});
+
+test('a duplicate names the matching field', async () => {
+	mock.method(globalThis, 'fetch', async () =>
+		Response.json({ field: 'handle' }, { status: 409 }),
+	);
+
+	await assert.rejects(createProspect(newProspect), (error) => {
+		assert(error instanceof CreateProspectError);
+		assert.match(error.message, /this handle already exists/);
+		return true;
+	});
 });

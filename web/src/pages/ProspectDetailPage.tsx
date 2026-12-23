@@ -1,27 +1,62 @@
-import { useState, type FormEvent } from 'react';
-import { Link, useParams } from 'react-router';
+import { useEffect, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router';
+import { fetchProspect, SessionExpiredError, type ListedProspect } from '../api/prospects';
 import { followUpLabel } from '../data/format';
 import { localDate } from '../data/prospects';
-import { addNote, setFollowUp, useProspects } from '../data/store';
 
-const timestamp = new Intl.DateTimeFormat('en-US', {
-	dateStyle: 'medium',
-	timeStyle: 'short',
-});
+function useProspect(id: string) {
+	const navigate = useNavigate();
+	const [prospect, setProspect] = useState<ListedProspect | null>();
+	const [failed, setFailed] = useState(false);
+	const [attempt, setAttempt] = useState(0);
+
+	useEffect(() => {
+		const controller = new AbortController();
+		setProspect(undefined);
+		setFailed(false);
+		fetchProspect(id, controller.signal)
+			.then(setProspect)
+			.catch((error) => {
+				if (controller.signal.aborted) {
+					return;
+				}
+				if (error instanceof SessionExpiredError) {
+					navigate('/login', { replace: true });
+					return;
+				}
+				setFailed(true);
+			});
+		return () => controller.abort();
+	}, [id, attempt]);
+
+	return { prospect, failed, retry: () => setAttempt((current) => current + 1) };
+}
+
+const back = (
+	<Link className="back" to="/prospects">
+		← Prospects
+	</Link>
+);
 
 export function ProspectDetailPage() {
 	const { id } = useParams();
-	const prospect = useProspects().find((p) => p.id === id);
-	const [draft, setDraft] = useState('');
+	const { prospect, failed, retry } = useProspect(id!);
 	const today = localDate();
 
-	const back = (
-		<Link className="back" to="/prospects">
-			← Prospects
-		</Link>
-	);
-
-	if (!prospect) {
+	if (failed) {
+		return (
+			<div className="status" role="alert">
+				<p>Could not load this prospect.</p>
+				<button type="button" onClick={retry}>
+					Try again
+				</button>
+			</div>
+		);
+	}
+	if (prospect === undefined) {
+		return <p className="status">Loading...</p>;
+	}
+	if (prospect === null) {
 		return (
 			<>
 				{back}
@@ -30,16 +65,7 @@ export function ProspectDetailPage() {
 		);
 	}
 
-	const { name, gym, city, handle, phone, email, stage, followUp, notes } = prospect;
-
-	function submitNote(event: FormEvent) {
-		event.preventDefault();
-		if (!draft.trim()) {
-			return;
-		}
-		addNote(prospect!.id, draft.trim());
-		setDraft('');
-	}
+	const { name, gym, city, handle, phone, email, stage, followUp } = prospect;
 
 	return (
 		<>
@@ -55,62 +81,6 @@ export function ProspectDetailPage() {
 				<p className={followUp && followUp <= today ? 'due' : 'empty'}>
 					{followUp ? followUpLabel(followUp, today) : 'None scheduled.'}
 				</p>
-				<input
-					type="date"
-					aria-label="Follow-up date"
-					min={today}
-					value={followUp ?? ''}
-					onChange={(e) => setFollowUp(prospect.id, e.target.value || null)}
-				/>
-				<div className="chips">
-					<button type="button" onClick={() => setFollowUp(prospect.id, localDate(1))}>
-						Tomorrow
-					</button>
-					<button type="button" onClick={() => setFollowUp(prospect.id, localDate(3))}>
-						In 3 days
-					</button>
-					<button type="button" onClick={() => setFollowUp(prospect.id, localDate(7))}>
-						In 1 week
-					</button>
-					{followUp && (
-						<button type="button" onClick={() => setFollowUp(prospect.id, null)}>
-							Clear
-						</button>
-					)}
-				</div>
-			</section>
-
-			<section className="card" aria-labelledby="notes-heading">
-				<h2 id="notes-heading">Notes</h2>
-				<form onSubmit={submitNote}>
-					<textarea
-						aria-label="New note"
-						placeholder="What happened? What's the next step?"
-						rows={3}
-						maxLength={2000}
-						value={draft}
-						onChange={(e) => setDraft(e.target.value)}
-					/>
-					<div className="chips">
-						<button type="submit" disabled={!draft.trim()}>
-							Add note
-						</button>
-					</div>
-				</form>
-				{notes.length ? (
-					<ul>
-						{notes.map((n) => (
-							<li className="entry" key={n.id}>
-								<p>{n.text}</p>
-								<time dateTime={n.createdAt}>
-									{timestamp.format(new Date(n.createdAt))}
-								</time>
-							</li>
-						))}
-					</ul>
-				) : (
-					<p className="empty">No notes yet.</p>
-				)}
 			</section>
 		</>
 	);

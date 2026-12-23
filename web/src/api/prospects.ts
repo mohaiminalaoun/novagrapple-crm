@@ -20,6 +20,10 @@ const PAGE_SIZE = 100;
 
 export class SessionExpiredError extends Error {}
 
+export class CreateProspectError extends Error {}
+
+export type NewProspect = Omit<Prospect, 'id' | 'followUp' | 'notes'>;
+
 function toProspect(prospect: ApiProspect): ListedProspect {
 	const { id, name, gym, city, handle, phone, email, stage, followUpOn } = prospect;
 	return {
@@ -50,6 +54,21 @@ async function fetchPage(cursor: string | null, signal?: AbortSignal): Promise<P
 	return response.json();
 }
 
+export async function fetchProspect(id: string, signal?: AbortSignal) {
+	const response = await fetch(`/api/prospects/${encodeURIComponent(id)}`, { signal });
+	if (response.status === 401) {
+		throw new SessionExpiredError();
+	}
+	if (response.status === 404) {
+		return null;
+	}
+	if (!response.ok) {
+		throw new Error(`Loading a prospect failed with status ${response.status}`);
+	}
+	const { prospect }: { prospect: ApiProspect } = await response.json();
+	return toProspect(prospect);
+}
+
 // Search, filters and the due list run in the browser, so they need every page.
 export async function fetchAllProspects(signal?: AbortSignal) {
 	const prospects: ListedProspect[] = [];
@@ -62,4 +81,27 @@ export async function fetchAllProspects(signal?: AbortSignal) {
 		}
 		cursor = page.nextCursor;
 	}
+}
+
+export async function createProspect(details: NewProspect) {
+	const response = await fetch('/api/prospects', {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({ ...details, stage: details.stage.toLowerCase() }),
+	});
+	if (response.status === 401) {
+		throw new SessionExpiredError();
+	}
+	if (response.status === 409) {
+		const { field } = await response.json();
+		throw new CreateProspectError(`A prospect with this ${field} already exists.`);
+	}
+	if (response.status === 400) {
+		throw new CreateProspectError('Enter a name and a valid handle, phone number or email.');
+	}
+	if (!response.ok) {
+		throw new Error(`Creating a prospect failed with status ${response.status}`);
+	}
+	const { prospect }: { prospect: ApiProspect } = await response.json();
+	return prospect.id;
 }

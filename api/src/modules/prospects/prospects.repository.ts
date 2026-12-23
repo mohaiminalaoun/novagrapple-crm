@@ -86,6 +86,18 @@ export function createProspectRepository(db: Database) {
 			}
 		},
 
+		// Matching the organization too means another organization's ID finds nothing.
+		async findProspect(
+			organizationId: string,
+			id: string,
+		): Promise<ProspectSummary | undefined> {
+			const [prospect] = await db
+				.select(publicColumns)
+				.from(prospects)
+				.where(and(eq(prospects.organizationId, organizationId), eq(prospects.id, id)));
+			return prospect;
+		},
+
 		async listProspects(organizationId: string, limit: number, after?: ProspectCursor) {
 			const olderThanCursor =
 				after &&

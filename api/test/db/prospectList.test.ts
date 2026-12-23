@@ -152,3 +152,24 @@ test('a bad limit or cursor is rejected', async () => {
 		assert.equal((await list(cookie, query)).status, 400, query);
 	}
 });
+
+test('one prospect is readable only by its own organization', async () => {
+	const owner = await logIn('first@example.com');
+	const outsider = await logIn('second@example.com');
+	const [row] = await database.db
+		.select({ id: prospects.id, name: prospects.name })
+		.from(prospects)
+		.where(eq(prospects.organizationId, firstOrganizationId))
+		.limit(1);
+	const get = (cookie: string, id: string) =>
+		fetch(`${baseUrl}/prospects/${id}`, { headers: { cookie } });
+
+	const found = await get(owner, row!.id);
+	assert.equal(found.status, 200);
+	const { prospect } = (await found.json()) as { prospect: { name: string } };
+	assert.equal(prospect.name, row!.name);
+
+	assert.equal((await get('', row!.id)).status, 401);
+	assert.equal((await get(outsider, row!.id)).status, 404);
+	assert.equal((await get(owner, 'not-a-uuid')).status, 404);
+});
