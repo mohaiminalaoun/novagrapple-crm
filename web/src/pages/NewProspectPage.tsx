@@ -10,10 +10,10 @@ import { PageHeader } from '../components/PageHeader';
 import { ProspectFields } from '../components/ProspectFields';
 import { StageField } from '../components/StageField';
 import { matchGym, type Gym } from '../data/gyms';
-import { emptyDraft, toNewEntry } from '../data/entryDraft';
+import { draftDate, emptyDraft, toNewEntry } from '../data/entryDraft';
 import { findDetailsError, trimDetails, type ProspectDetails } from '../data/prospectDetails';
 import type { Stage } from '../data/prospects';
-import { suggestStage } from '../data/standing';
+import { suggestFollowUp, suggestStage } from '../data/standing';
 import { useLoaded } from '../data/useLoaded';
 
 const empty: ProspectDetails = {
@@ -44,16 +44,25 @@ export function NewProspectPage() {
 	const [form, setForm] = useState(() => initialForm(startedFrom));
 	// Without the list, a typed name still works: the API matches it to a saved gym.
 	const { data: gyms } = useLoaded(fetchAllGyms);
-	// Undefined until the user picks a stage, so the suggestion can follow the message.
+	// Undefined until the user picks a value, so the suggestion can follow the message.
 	const [chosenStage, setChosenStage] = useState<Stage>();
+	const [chosenFollowUp, setChosenFollowUp] = useState<string>();
 	const [hasMessage, setHasMessage] = useState(startedFrom.isGymItself ?? false);
 	const [draft, setDraft] = useState(emptyDraft);
-	const [followUp, setFollowUp] = useState('');
 	const [error, setError] = useState('');
 	const [saving, setSaving] = useState(false);
 
 	const gymMatch = gyms && form.gym.trim() ? matchGym(gyms, form.gym, form.city) : undefined;
 	const stage = chosenStage ?? (hasMessage ? suggestStage('New', draft.direction) : 'New');
+	const followUp =
+		chosenFollowUp ??
+		suggestFollowUp({
+			current: null,
+			direction: draft.direction,
+			currentStage: 'New',
+			nextStage: stage,
+			occurredOn: draftDate(draft),
+		});
 
 	async function submit(event: SubmitEvent<HTMLFormElement>) {
 		event.preventDefault();
@@ -134,7 +143,7 @@ export function NewProspectPage() {
 							type="date"
 							min="2000-01-01"
 							value={followUp}
-							onChange={(e) => setFollowUp(e.target.value)}
+							onChange={(e) => setChosenFollowUp(e.target.value)}
 						/>
 					</Field>
 				)}

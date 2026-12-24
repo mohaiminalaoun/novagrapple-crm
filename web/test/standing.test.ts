@@ -19,9 +19,22 @@ const followUp = {
 	occurredOn: '2026-03-10',
 } as const;
 
-test('a sent message clears a follow-up that is due or overdue', () => {
-	assert.equal(suggestFollowUp(followUp), '');
-	assert.equal(suggestFollowUp({ ...followUp, occurredOn: '2026-03-11' }), '');
+test('a sent message replaces a due or overdue follow-up with one 3 days later', () => {
+	assert.equal(suggestFollowUp(followUp), '2026-03-13');
+	assert.equal(suggestFollowUp({ ...followUp, occurredOn: '2026-03-11' }), '2026-03-14');
+});
+
+test('a sent message suggests a follow-up when none is set, across a month end', () => {
+	const none = { ...followUp, current: null };
+	assert.equal(suggestFollowUp({ ...none, occurredOn: '2026-12-30' }), '2027-01-02');
+	assert.equal(suggestFollowUp({ ...none, occurredOn: '' }), '');
+	assert.equal(suggestFollowUp({ ...none, direction: 'received' }), '');
+});
+
+test('no follow-up is suggested for a prospect already won or lost', () => {
+	const lost = { ...followUp, currentStage: 'Lost', nextStage: 'Lost' } as const;
+	assert.equal(suggestFollowUp({ ...lost, current: null }), '');
+	assert.equal(suggestFollowUp(lost), '');
 });
 
 test('an upcoming or unanswered follow-up is kept', () => {
