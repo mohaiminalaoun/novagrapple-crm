@@ -3,6 +3,7 @@ import { config } from './config.ts';
 import { createDatabase } from './db/client.ts';
 import { createAuthRepository } from './modules/auth/auth.repository.ts';
 import { createAuthService } from './modules/auth/auth.service.ts';
+import { createExportRepository } from './modules/exports/exports.repository.ts';
 import { createGymRepository } from './modules/gyms/gyms.repository.ts';
 import { createOutreachRepository } from './modules/outreach/outreach.repository.ts';
 import { createProspectRepository } from './modules/prospects/prospects.repository.ts';
@@ -24,6 +25,7 @@ const app = createApp({
 	prospectRepository: createProspectRepository(database.db),
 	outreachRepository: createOutreachRepository(database.db),
 	gymRepository: createGymRepository(database.db),
+	exportRepository: createExportRepository(database.db),
 });
 
 const server = app.listen(config.PORT, config.HOST, (error) => {

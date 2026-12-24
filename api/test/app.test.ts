@@ -36,12 +36,19 @@ const gymRepository = {
 	listGyms: async () => ({ gyms: [], nextCursor: undefined }),
 };
 
+const exportRepository = {
+	allProspects: async () => [],
+	allMessages: async () => [],
+	allGyms: async () => [],
+};
+
 const server = createApp({
 	checkDatabase,
 	authService,
 	prospectRepository,
 	outreachRepository,
 	gymRepository,
+	exportRepository,
 }).listen(0, '127.0.0.1');
 let base = '';
 
