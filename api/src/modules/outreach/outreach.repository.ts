@@ -75,6 +75,25 @@ export function createOutreachRepository(db: Database) {
 			}
 		},
 
+		async updateEntry(
+			{ organizationId, prospectId }: EntryOwner,
+			id: string,
+			changes: Partial<NewOutreachEntry>,
+		) {
+			const rows = await db
+				.update(outreachEntries)
+				.set(changes)
+				.where(
+					and(
+						eq(outreachEntries.organizationId, organizationId),
+						eq(outreachEntries.prospectId, prospectId),
+						eq(outreachEntries.id, id),
+					),
+				)
+				.returning(publicColumns);
+			return rows.at(0);
+		},
+
 		async listEntries(
 			{ organizationId, prospectId }: EntryOwner,
 			limit: number,

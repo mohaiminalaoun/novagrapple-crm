@@ -522,6 +522,10 @@ tbody tr:hover {
 	justify-content: space-between;
 	gap: 0 16px;
 }
+.entry-meta {
+	display: flex;
+	gap: 12px;
+}
 .entry p {
 	white-space: pre-wrap;
 	overflow-wrap: anywhere;

@@ -19,6 +19,7 @@ import { draftDate, emptyDraft, toNewEntry } from '../data/entryDraft';
 import { firstName } from '../data/format';
 import type { Stage } from '../data/prospects';
 import { suggestFollowUp, suggestStage } from '../data/standing';
+import { EntryForm } from './EntryForm';
 
 const CONTACT_VERBS: Record<Channel, string> = {
 	instagram: 'messaged on Instagram',
@@ -85,7 +86,20 @@ function useOutreach(prospectId: string) {
 	// Reloading from the top puts a backdated entry in its right place.
 	const reload = () => setVersion((current) => current + 1);
 
-	return { page, failed, loadingOlder, loadOlder, reload };
+	function replaceEntry(edited: OutreachEntry) {
+		const current = page!.entries.find(({ id }) => id === edited.id);
+		if (current?.occurredAt !== edited.occurredAt) {
+			// A new time can move the entry to another place or page.
+			reload();
+			return;
+		}
+		setPage({
+			...page!,
+			entries: page!.entries.map((entry) => (entry.id === edited.id ? edited : entry)),
+		});
+	}
+
+	return { page, failed, loadingOlder, loadOlder, reload, replaceEntry };
 }
 
 type Standing = { stage: Stage; followUp: string | null };
@@ -161,7 +175,15 @@ function OutreachForm({ prospectId, stage, followUp, onAdded, onCancel }: Outrea
 	);
 }
 
-function Entry({ entry, prospectName }: { entry: OutreachEntry; prospectName: string }) {
+type EntryProps = {
+	entry: OutreachEntry;
+	prospectId: string;
+	prospectName: string;
+	onEdited: (entry: OutreachEntry) => void;
+};
+
+function Entry({ entry, prospectId, prospectName, onEdited }: EntryProps) {
+	const [isEditing, setIsEditing] = useState(false);
 	const { direction, channel, occurredAt, message, note, loggedByName } = entry;
 	const author = direction === 'sent' ? (loggedByName ?? 'We') : prospectName;
 	return (
@@ -170,10 +192,36 @@ function Entry({ entry, prospectName }: { entry: OutreachEntry; prospectName: st
 				<p>
 					<strong>{firstName(author)}</strong> {CONTACT_VERBS[channel]}
 				</p>
-				<time dateTime={occurredAt}>{formatEntryTime(occurredAt)}</time>
+				<div className="entry-meta">
+					<time dateTime={occurredAt}>{formatEntryTime(occurredAt)}</time>
+					{!isEditing && (
+						<button
+							type="button"
+							className="link"
+							aria-label={`Edit message from ${formatEntryTime(occurredAt)}`}
+							onClick={() => setIsEditing(true)}
+						>
+							Edit
+						</button>
+					)}
+				</div>
 			</div>
-			{message && <p className="message">{message}</p>}
-			{note && <p className="note">Note: {note}</p>}
+			{isEditing ? (
+				<EntryForm
+					prospectId={prospectId}
+					entry={entry}
+					onSaved={(edited) => {
+						setIsEditing(false);
+						onEdited(edited);
+					}}
+					onCancel={() => setIsEditing(false)}
+				/>
+			) : (
+				<>
+					{message && <p className="message">{message}</p>}
+					{note && <p className="note">Note: {note}</p>}
+				</>
+			)}
 		</li>
 	);
 }
@@ -195,7 +243,7 @@ export function OutreachSection({
 	onSaved,
 	onClose,
 }: OutreachSectionProps) {
-	const { page, failed, loadingOlder, loadOlder, reload } = useOutreach(prospectId);
+	const { page, failed, loadingOlder, loadOlder, reload, replaceEntry } = useOutreach(prospectId);
 
 	function handleAdded() {
 		reload();
@@ -223,7 +271,13 @@ export function OutreachSection({
 				{page && page.entries.length > 0 && (
 					<ul>
 						{page.entries.map((entry) => (
-							<Entry key={entry.id} entry={entry} prospectName={name} />
+							<Entry
+								key={entry.id}
+								entry={entry}
+								prospectId={prospectId}
+								prospectName={name}
+								onEdited={replaceEntry}
+							/>
 						))}
 					</ul>
 				)}
