@@ -21,10 +21,10 @@ let baseUrl: string;
 let owner: { cookie: string; userId: string; organizationId: string };
 let outsider: typeof owner;
 
-async function createUser(email: string) {
+async function createUser(email: string, name = 'Sample User', organizationName = email) {
 	await createAccount(database.db, {
-		organizationName: email,
-		name: 'Sample User',
+		organizationName,
+		name,
 		email,
 		password,
 	});
@@ -83,7 +83,7 @@ async function list(prospectId: string, query = '', cookie = owner.cookie) {
 		headers: { cookie },
 	});
 	const body = (await res.json()) as {
-		entries: { message: string | null }[];
+		entries: { message: string | null; loggedByName: string | null }[];
 		nextCursor: string | null;
 	};
 	return { status: res.status, body };
@@ -108,6 +108,25 @@ test('the author and organization come from the session, not the request', async
 	assert.equal(entry.message, 'Hello there');
 	assert.equal(entry.note, null);
 	assert.equal((await list(prospectId)).body.entries.length, 1);
+});
+
+test('each entry names the teammate who logged it, until their account is deleted', async () => {
+	const teammate = await createUser(
+		'teammate@example.com',
+		'Sample Teammate',
+		'owner@example.com',
+	);
+	assert.equal(teammate.organizationId, owner.organizationId);
+	const prospectId = await createProspect('@example_teammate');
+	await add(prospectId, { ...sent, occurredAt: '2026-01-01T10:00:00Z' });
+	await add(prospectId, { ...sent, occurredAt: '2026-01-02T10:00:00Z' }, teammate.cookie);
+	const names = async () =>
+		(await list(prospectId)).body.entries.map(({ loggedByName }) => loggedByName);
+
+	assert.deepEqual(await names(), ['Sample Teammate', 'Sample User']);
+
+	await database.db.delete(users).where(eq(users.id, teammate.userId));
+	assert.deepEqual(await names(), [null, 'Sample User']);
 });
 
 test('another organization can neither read nor add entries', async () => {

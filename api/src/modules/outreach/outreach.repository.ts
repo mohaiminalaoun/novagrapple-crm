@@ -1,6 +1,6 @@
 import { and, desc, eq, sql } from 'drizzle-orm';
 import type { createDatabase } from '../../db/client.ts';
-import { outreachEntries, prospects } from '../../db/schema.ts';
+import { outreachEntries, prospects, users } from '../../db/schema.ts';
 import type { ProspectChanges } from '../prospects/prospects.repository.ts';
 import type { PageCursor } from '../shared/cursor.ts';
 import { exactTime } from '../shared/pagination.ts';
@@ -97,9 +97,12 @@ export function createOutreachRepository(db: Database) {
 			const rows = await db
 				.select({
 					...publicColumns,
+					loggedByName: users.name,
 					exactOccurredAt: exactTime(outreachEntries.occurredAt),
 				})
 				.from(outreachEntries)
+				// A left join keeps entries whose author's account was deleted.
+				.leftJoin(users, eq(users.id, outreachEntries.loggedBy))
 				.where(
 					and(
 						eq(outreachEntries.organizationId, organizationId),

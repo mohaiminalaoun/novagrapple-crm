@@ -20,6 +20,8 @@ export type OutreachEntry = {
 	occurredAt: string;
 	message: string | null;
 	note: string | null;
+	// Null once that user's account is deleted.
+	loggedByName: string | null;
 };
 
 export type NewOutreachEntry = {

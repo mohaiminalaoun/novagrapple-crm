@@ -12,6 +12,10 @@ export function formatDay(date: string) {
 	return dayFormat.format(new Date(`${date}T00:00:00`));
 }
 
+export function firstName(name: string) {
+	return name.trim().split(/\s+/)[0]!;
+}
+
 export function followUpStatus(date: string, today: string): FollowUpStatus {
 	if (date === today) {
 		return 'today';
