@@ -8,8 +8,21 @@ export function suggestStage(current: Stage, direction: Direction): Stage {
 	return current === 'New' || current === 'Contacted' ? 'Replied' : current;
 }
 
+const FOLLOW_UP_DAYS = 3;
+
+function isClosed(stage: Stage) {
+	return stage === 'Won' || stage === 'Lost';
+}
+
 export function closesLead(current: Stage, next: Stage) {
-	return next !== current && (next === 'Won' || next === 'Lost');
+	return next !== current && isClosed(next);
+}
+
+/** Works in UTC, so a clock change cannot shift the calendar date. */
+function addDays(date: string, days: number) {
+	const result = new Date(`${date}T00:00:00Z`);
+	result.setUTCDate(result.getUTCDate() + days);
+	return result.toISOString().slice(0, 10);
 }
 
 type FollowUpContext = {
@@ -30,8 +43,12 @@ export function suggestFollowUp({
 }: FollowUpContext): string {
 	// A sent message answers a follow-up only if it was already due when the message went out.
 	const isAnswered = direction === 'sent' && current !== null && current <= occurredOn;
-	if (closesLead(currentStage, nextStage) || isAnswered) {
+	if (closesLead(currentStage, nextStage)) {
 		return '';
 	}
-	return current ?? '';
+	if (current && !isAnswered) {
+		return current;
+	}
+	const needsFollowUp = direction === 'sent' && occurredOn && !isClosed(nextStage);
+	return needsFollowUp ? addDays(occurredOn, FOLLOW_UP_DAYS) : '';
 }
