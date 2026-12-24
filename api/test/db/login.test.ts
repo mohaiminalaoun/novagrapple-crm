@@ -82,6 +82,21 @@ test('wrong password and unknown email look identical', async () => {
 	}
 });
 
+test('a burst of logins is partly turned away, then login works again', async () => {
+	const responses = await Promise.all(
+		Array.from({ length: 30 }, () => logIn({ email, password: 'not the password' })),
+	);
+
+	const rejected = responses.filter((res) => res.status === 503);
+	const checked = responses.filter((res) => res.status === 401);
+	assert.ok(rejected.length > 0);
+	assert.ok(checked.length >= 10);
+	assert.equal(rejected.length + checked.length, responses.length);
+	assert.equal(rejected[0]!.headers.get('retry-after'), '5');
+
+	assert.equal((await logIn({ email, password })).status, 200);
+});
+
 test('a malformed request is rejected before any lookup', async () => {
 	assert.equal((await logIn({ email: 'not-an-email' })).status, 400);
 });

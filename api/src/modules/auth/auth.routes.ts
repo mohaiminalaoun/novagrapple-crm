@@ -1,14 +1,25 @@
-import { Router } from 'express';
+import { Router, type ErrorRequestHandler } from 'express';
 import { z } from 'zod';
+import { BusyError } from '../shared/concurrencyLimit.ts';
 import { readSessionToken, requireAuth, SESSION_COOKIE } from './auth.middleware.ts';
 import type { AuthService } from './auth.service.ts';
 
 const cookieOptions = { httpOnly: true, secure: true, sameSite: 'lax' } as const;
 
+const BUSY_RETRY_SECONDS = 5;
+
 const loginSchema = z.object({
 	email: z.string().trim().toLowerCase().pipe(z.email()),
 	password: z.string().min(1).max(200),
 });
+
+const handleBusy: ErrorRequestHandler = (err, _req, res, next) => {
+	if (!(err instanceof BusyError)) {
+		return next(err);
+	}
+	res.set('Retry-After', String(BUSY_RETRY_SECONDS));
+	res.status(503).json({ error: 'Too many people are signing in. Try again shortly.' });
+};
 
 export function createAuthRouter(authService: AuthService) {
 	const router = Router();
@@ -46,6 +57,8 @@ export function createAuthRouter(authService: AuthService) {
 		res.clearCookie(SESSION_COOKIE, cookieOptions);
 		res.status(204).end();
 	});
+
+	router.use(handleBusy);
 
 	return router;
 }
