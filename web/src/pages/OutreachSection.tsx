@@ -19,6 +19,7 @@ import { draftDate, emptyDraft, toNewEntry } from '../data/entryDraft';
 import { firstName } from '../data/format';
 import type { Stage } from '../data/prospects';
 import { suggestFollowUp, suggestStage } from '../data/standing';
+import { DeleteEntryDialog } from './DeleteEntryDialog';
 import { EntryForm } from './EntryForm';
 
 const CONTACT_VERBS: Record<Channel, string> = {
@@ -99,7 +100,17 @@ function useOutreach(prospectId: string) {
 		});
 	}
 
-	return { page, failed, loadingOlder, loadOlder, reload, replaceEntry };
+	function removeEntry(id: string) {
+		const entries = page!.entries.filter((entry) => entry.id !== id);
+		if (!entries.length) {
+			// Older entries may not be loaded yet.
+			reload();
+			return;
+		}
+		setPage({ ...page!, entries });
+	}
+
+	return { page, failed, loadingOlder, loadOlder, reload, replaceEntry, removeEntry };
 }
 
 type Standing = { stage: Stage; followUp: string | null };
@@ -180,12 +191,15 @@ type EntryProps = {
 	prospectId: string;
 	prospectName: string;
 	onEdited: (entry: OutreachEntry) => void;
+	onDeleted: (id: string) => void;
 };
 
-function Entry({ entry, prospectId, prospectName, onEdited }: EntryProps) {
+function Entry({ entry, prospectId, prospectName, onEdited, onDeleted }: EntryProps) {
 	const [isEditing, setIsEditing] = useState(false);
+	const [isDeleting, setIsDeleting] = useState(false);
 	const { direction, channel, occurredAt, message, note, loggedByName } = entry;
 	const author = direction === 'sent' ? (loggedByName ?? 'We') : prospectName;
+	const time = formatEntryTime(occurredAt);
 	return (
 		<li className="entry">
 			<div className="entry-head">
@@ -193,19 +207,38 @@ function Entry({ entry, prospectId, prospectName, onEdited }: EntryProps) {
 					<strong>{firstName(author)}</strong> {CONTACT_VERBS[channel]}
 				</p>
 				<div className="entry-meta">
-					<time dateTime={occurredAt}>{formatEntryTime(occurredAt)}</time>
+					<time dateTime={occurredAt}>{time}</time>
 					{!isEditing && (
-						<button
-							type="button"
-							className="link"
-							aria-label={`Edit message from ${formatEntryTime(occurredAt)}`}
-							onClick={() => setIsEditing(true)}
-						>
-							Edit
-						</button>
+						<>
+							<button
+								type="button"
+								className="link"
+								aria-label={`Edit message from ${time}`}
+								onClick={() => setIsEditing(true)}
+							>
+								Edit
+							</button>
+							<button
+								type="button"
+								className="link"
+								aria-label={`Delete message from ${time}`}
+								onClick={() => setIsDeleting(true)}
+							>
+								Delete
+							</button>
+						</>
 					)}
 				</div>
 			</div>
+			{isDeleting && (
+				<DeleteEntryDialog
+					prospectId={prospectId}
+					entry={entry}
+					summary={`${firstName(author)} ${CONTACT_VERBS[channel]}, ${time}`}
+					onDeleted={() => onDeleted(entry.id)}
+					onClose={() => setIsDeleting(false)}
+				/>
+			)}
 			{isEditing ? (
 				<EntryForm
 					prospectId={prospectId}
@@ -243,7 +276,8 @@ export function OutreachSection({
 	onSaved,
 	onClose,
 }: OutreachSectionProps) {
-	const { page, failed, loadingOlder, loadOlder, reload, replaceEntry } = useOutreach(prospectId);
+	const { page, failed, loadingOlder, loadOlder, reload, replaceEntry, removeEntry } =
+		useOutreach(prospectId);
 
 	function handleAdded() {
 		reload();
@@ -277,6 +311,7 @@ export function OutreachSection({
 								prospectId={prospectId}
 								prospectName={name}
 								onEdited={replaceEntry}
+								onDeleted={removeEntry}
 							/>
 						))}
 					</ul>

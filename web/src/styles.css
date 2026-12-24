@@ -248,6 +248,10 @@ nav button:hover {
 	background: var(--ng-accent-hover);
 	border-color: var(--ng-accent-hover);
 }
+.button.danger {
+	color: var(--ng-danger);
+	border-color: var(--ng-danger);
+}
 .button:disabled {
 	opacity: 0.5;
 	cursor: default;
@@ -534,6 +538,31 @@ tbody tr:hover {
 	padding: 10px 14px;
 	background: var(--ng-bg);
 	border-radius: var(--radius);
+}
+
+.message.clipped {
+	max-height: 7.5rem;
+	overflow-y: auto;
+}
+.dialog {
+	width: min(440px, calc(100% - 2 * var(--page-gutter)));
+	padding: 0;
+	color: var(--ng-ink);
+	background: var(--ng-raised);
+	border: 1px solid var(--ng-border-control);
+	border-radius: 10px;
+}
+.dialog::backdrop {
+	background: rgb(0 0 0 / 60%);
+}
+.dialog-body {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+	padding: 24px;
+}
+.dialog .actions {
+	justify-content: flex-end;
 }
 
 @media (max-width: 680px) {

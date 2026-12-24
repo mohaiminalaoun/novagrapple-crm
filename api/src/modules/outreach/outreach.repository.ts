@@ -94,6 +94,20 @@ export function createOutreachRepository(db: Database) {
 			return rows.at(0);
 		},
 
+		async deleteEntry({ organizationId, prospectId }: EntryOwner, id: string) {
+			const deleted = await db
+				.delete(outreachEntries)
+				.where(
+					and(
+						eq(outreachEntries.organizationId, organizationId),
+						eq(outreachEntries.prospectId, prospectId),
+						eq(outreachEntries.id, id),
+					),
+				)
+				.returning({ id: outreachEntries.id });
+			return deleted.length > 0;
+		},
+
 		async listEntries(
 			{ organizationId, prospectId }: EntryOwner,
 			limit: number,

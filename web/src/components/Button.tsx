@@ -1,7 +1,7 @@
 import type { ComponentProps } from 'react';
 import { Link } from 'react-router';
 
-type Variant = { variant?: 'primary' | 'outline' };
+type Variant = { variant?: 'primary' | 'outline' | 'danger' };
 
 export function Button({
 	variant = 'outline',

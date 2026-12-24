@@ -27,6 +27,7 @@ const prospectRepository = {
 const outreachRepository = {
 	addEntry: async () => undefined,
 	updateEntry: async () => undefined,
+	deleteEntry: async () => false,
 	listEntries: async () => undefined,
 };
 

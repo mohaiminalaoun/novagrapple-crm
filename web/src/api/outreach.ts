@@ -82,3 +82,13 @@ export async function updateOutreach(
 	checkResponse(response, 'Updating outreach');
 	return (await response.json()).entry;
 }
+
+export async function deleteOutreach(prospectId: string, entryId: string) {
+	const response = await fetch(`${outreachUrl(prospectId)}/${encodeURIComponent(entryId)}`, {
+		method: 'DELETE',
+	});
+	// Already gone, for example deleted by a teammate, is what the user asked for.
+	if (response.status !== 404) {
+		checkResponse(response, 'Deleting outreach');
+	}
+}

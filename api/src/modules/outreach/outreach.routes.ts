@@ -25,6 +25,10 @@ function sendProspectNotFound(res: Response) {
 	res.status(404).json({ error: 'Prospect not found' });
 }
 
+function sendEntryNotFound(res: Response) {
+	res.status(404).json({ error: 'Outreach entry not found' });
+}
+
 export function createOutreachRouter(
 	authService: AuthService,
 	outreachRepository: OutreachRepository,
@@ -116,12 +120,30 @@ export function createOutreachRouter(
 				)
 			: undefined;
 		if (!entry) {
-			res.status(404).json({ error: 'Outreach entry not found' });
+			sendEntryNotFound(res);
 			return;
 		}
 
 		res.set('Cache-Control', 'no-store');
 		res.json({ entry });
+	});
+
+	router.delete('/:entryId', async (req, res) => {
+		const params = entryParamsSchema.safeParse(req.params);
+		const isDeleted =
+			params.success &&
+			(await outreachRepository.deleteEntry(
+				{
+					organizationId: res.locals.auth.organizationId,
+					prospectId: params.data.prospectId,
+				},
+				params.data.entryId,
+			));
+		if (!isDeleted) {
+			sendEntryNotFound(res);
+			return;
+		}
+		res.status(204).end();
 	});
 
 	return router;

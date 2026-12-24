@@ -341,3 +341,35 @@ test('invalid edits are rejected', async () => {
 	}
 	assert.equal((await list(prospectId)).body.entries[0]!.message, 'Original');
 });
+
+function remove(prospectId: string, entryId: unknown, cookie = owner.cookie) {
+	return fetch(`${baseUrl}/prospects/${prospectId}/outreach/${entryId}`, {
+		method: 'DELETE',
+		headers: { cookie },
+	});
+}
+
+test('deleting removes only that entry and leaves the prospect unchanged', async () => {
+	const prospectId = await createProspect('@example_delete');
+	const entry = await addEntry(prospectId, { ...sent, message: 'Wrong', stage: 'contacted' });
+	await addEntry(prospectId, { ...sent, message: 'Right' });
+
+	assert.equal((await remove(prospectId, entry.id)).status, 204);
+	assert.equal((await remove(prospectId, entry.id)).status, 404);
+
+	const messages = (await list(prospectId)).body.entries.map(({ message }) => message);
+	assert.deepEqual(messages, ['Right']);
+	assert.equal((await standing(prospectId)).stage, 'contacted');
+});
+
+test('an entry can only be deleted by its organization, under its own prospect', async () => {
+	const prospectId = await createProspect('@example_delete_private');
+	const otherProspectId = await createProspect('@example_delete_other');
+	const entry = await addEntry(prospectId, sent);
+
+	assert.equal((await remove(prospectId, entry.id, outsider.cookie)).status, 404);
+	assert.equal((await remove(otherProspectId, entry.id)).status, 404);
+	assert.equal((await remove(prospectId, 'not-a-uuid')).status, 404);
+	assert.equal((await remove(prospectId, entry.id, '')).status, 401);
+	assert.equal((await list(prospectId)).body.entries.length, 1);
+});
