@@ -1,4 +1,4 @@
-import { useEffect, useState, type SubmitEvent } from 'react';
+import { useEffect, useRef, useState, type SubmitEvent } from 'react';
 import { useNavigate } from 'react-router';
 import {
 	addOutreach,
@@ -47,6 +47,7 @@ function useOutreach(prospectId: string) {
 	const [failed, setFailed] = useState(false);
 	const [loadingOlder, setLoadingOlder] = useState(false);
 	const [version, setVersion] = useState(0);
+	const isRefreshing = useRef(false);
 
 	function handleError(error: unknown) {
 		if (error instanceof SessionExpiredError) {
@@ -59,25 +60,44 @@ function useOutreach(prospectId: string) {
 	useEffect(() => {
 		const controller = new AbortController();
 		setFailed(false);
+		isRefreshing.current = true;
 		fetchOutreach(prospectId, null, controller.signal)
 			.then(setPage)
 			.catch((error) => {
 				if (!controller.signal.aborted) {
 					handleError(error);
 				}
+			})
+			.finally(() => {
+				if (!controller.signal.aborted) {
+					isRefreshing.current = false;
+				}
 			});
 		return () => controller.abort();
 	}, [prospectId, version]);
 
+	useEffect(() => {
+		if (page?.nextCursor && !page.entries.length) {
+			// Every loaded entry was deleted, but older ones remain.
+			reload();
+		}
+	}, [page]);
+
 	async function loadOlder() {
+		const cursor = page!.nextCursor;
 		setFailed(false);
 		setLoadingOlder(true);
 		try {
-			const older = await fetchOutreach(prospectId, page!.nextCursor);
-			setPage({
-				entries: [...page!.entries, ...older.entries],
-				nextCursor: older.nextCursor,
-			});
+			const older = await fetchOutreach(prospectId, cursor);
+			setPage((current) =>
+				// After a refresh, these entries may no longer follow the ones shown.
+				current!.nextCursor === cursor
+					? {
+							entries: [...current!.entries, ...older.entries],
+							nextCursor: older.nextCursor,
+						}
+					: current,
+			);
 		} catch (error) {
 			handleError(error);
 		}
@@ -85,29 +105,31 @@ function useOutreach(prospectId: string) {
 	}
 
 	// Reloading from the top puts a backdated entry in its right place.
-	const reload = () => setVersion((current) => current + 1);
+	function reload() {
+		setVersion((current) => current + 1);
+	}
+
+	function changeEntries(change: (entries: OutreachEntry[]) => OutreachEntry[]) {
+		setPage((current) => ({ ...current!, entries: change(current!.entries) }));
+		if (isRefreshing.current) {
+			// The refresh under way may have read the history before this change.
+			reload();
+		}
+	}
 
 	function replaceEntry(edited: OutreachEntry) {
-		const current = page!.entries.find(({ id }) => id === edited.id);
-		if (current?.occurredAt !== edited.occurredAt) {
+		const shown = page!.entries.find(({ id }) => id === edited.id);
+		changeEntries((entries) =>
+			entries.map((entry) => (entry.id === edited.id ? edited : entry)),
+		);
+		if (shown?.occurredAt !== edited.occurredAt) {
 			// A new time can move the entry to another place or page.
 			reload();
-			return;
 		}
-		setPage({
-			...page!,
-			entries: page!.entries.map((entry) => (entry.id === edited.id ? edited : entry)),
-		});
 	}
 
 	function removeEntry(id: string) {
-		const entries = page!.entries.filter((entry) => entry.id !== id);
-		if (!entries.length) {
-			// Older entries may not be loaded yet.
-			reload();
-			return;
-		}
-		setPage({ ...page!, entries });
+		changeEntries((entries) => entries.filter((entry) => entry.id !== id));
 	}
 
 	return { page, failed, loadingOlder, loadOlder, reload, replaceEntry, removeEntry };
@@ -301,7 +323,9 @@ export function OutreachSection({
 			<Card title="History">
 				{failed && <LoadError message="Could not load the history." onRetry={reload} />}
 				{!page && !failed && <p className="note">Loading...</p>}
-				{page && !page.entries.length && <p className="note">Nothing logged yet.</p>}
+				{page && !page.entries.length && !page.nextCursor && (
+					<p className="note">Nothing logged yet.</p>
+				)}
 				{page && page.entries.length > 0 && (
 					<ul>
 						{page.entries.map((entry) => (

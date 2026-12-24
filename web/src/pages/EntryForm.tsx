@@ -16,11 +16,13 @@ type EntryFormProps = {
 
 export function EntryForm({ prospectId, entry, onSaved, onCancel }: EntryFormProps) {
 	const navigate = useNavigate();
-	const [draft, setDraft] = useState(() => toDraft(entry));
+	// Compared with the message as it was opened: a refresh meanwhile may bring a teammate's edit.
+	const [original] = useState(entry);
+	const [draft, setDraft] = useState(() => toDraft(original));
 	const [error, setError] = useState('');
 	const [saving, setSaving] = useState(false);
 
-	const changes = entryChanges(entry, draft);
+	const changes = entryChanges(original, draft);
 	const hasChanges = Object.keys(changes).length > 0;
 
 	async function submit(event: SubmitEvent<HTMLFormElement>) {
