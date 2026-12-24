@@ -139,9 +139,12 @@ export function ProspectsPage() {
 			<PageHeader
 				title="Prospects"
 				actions={
-					<ButtonLink variant="primary" to="/prospects/new">
-						New prospect
-					</ButtonLink>
+					<>
+						<ButtonLink to="/export">Export</ButtonLink>
+						<ButtonLink variant="primary" to="/prospects/new">
+							New prospect
+						</ButtonLink>
+					</>
 				}
 			/>
 			<Card title="Follow-ups due" count={due.length}>

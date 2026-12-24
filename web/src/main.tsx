@@ -4,6 +4,7 @@ import { createBrowserRouter, Navigate, redirect } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import { getCurrentUser } from './api/auth';
 import { Layout } from './Layout';
+import { ExportPage } from './pages/ExportPage';
 import { GymDetailPage } from './pages/GymDetailPage';
 import { GymsPage } from './pages/GymsPage';
 import { LoginPage } from './pages/LoginPage';
@@ -49,6 +50,7 @@ const router = createBrowserRouter([
 			{ path: 'prospects/:id', element: <ProspectDetailPage /> },
 			{ path: 'gyms', element: <GymsPage /> },
 			{ path: 'gyms/:id', element: <GymDetailPage /> },
+			{ path: 'export', element: <ExportPage /> },
 			{ path: '*', element: <Navigate to="/prospects" replace /> },
 		],
 	},
