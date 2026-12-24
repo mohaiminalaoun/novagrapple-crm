@@ -16,6 +16,7 @@ import { LoadError } from '../components/LoadError';
 import { OutreachFields } from '../components/OutreachFields';
 import { StageField } from '../components/StageField';
 import { draftDate, emptyDraft, toNewEntry } from '../data/entryDraft';
+import { firstName } from '../data/format';
 import type { Stage } from '../data/prospects';
 import { suggestFollowUp, suggestStage } from '../data/standing';
 
@@ -160,14 +161,14 @@ function OutreachForm({ prospectId, stage, followUp, onAdded, onCancel }: Outrea
 	);
 }
 
-function Entry({ entry, firstName }: { entry: OutreachEntry; firstName: string }) {
-	const { direction, channel, occurredAt, message, note } = entry;
+function Entry({ entry, prospectName }: { entry: OutreachEntry; prospectName: string }) {
+	const { direction, channel, occurredAt, message, note, loggedByName } = entry;
+	const author = direction === 'sent' ? (loggedByName ?? 'We') : prospectName;
 	return (
 		<li className="entry">
 			<div className="entry-head">
 				<p>
-					<strong>{direction === 'sent' ? 'We' : firstName}</strong>{' '}
-					{CONTACT_VERBS[channel]}
+					<strong>{firstName(author)}</strong> {CONTACT_VERBS[channel]}
 				</p>
 				<time dateTime={occurredAt}>{formatEntryTime(occurredAt)}</time>
 			</div>
@@ -195,7 +196,6 @@ export function OutreachSection({
 	onClose,
 }: OutreachSectionProps) {
 	const { page, failed, loadingOlder, loadOlder, reload } = useOutreach(prospectId);
-	const firstName = name.trim().split(/\s+/)[0]!;
 
 	function handleAdded() {
 		reload();
@@ -223,7 +223,7 @@ export function OutreachSection({
 				{page && page.entries.length > 0 && (
 					<ul>
 						{page.entries.map((entry) => (
-							<Entry key={entry.id} entry={entry} firstName={firstName} />
+							<Entry key={entry.id} entry={entry} prospectName={name} />
 						))}
 					</ul>
 				)}
