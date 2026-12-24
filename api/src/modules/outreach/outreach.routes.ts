@@ -14,10 +14,19 @@ const createBodySchema = newEntrySchema.extend({
 	followUpOn: followUpOnSchema.optional(),
 });
 
+const updateBodySchema = newEntrySchema
+	.partial()
+	.refine((changes) => Object.values(changes).some((value) => value !== undefined));
+
 const prospectIdSchema = z.uuid();
+const entryParamsSchema = z.object({ prospectId: z.uuid(), entryId: z.uuid() });
 
 function sendProspectNotFound(res: Response) {
 	res.status(404).json({ error: 'Prospect not found' });
+}
+
+function sendEntryNotFound(res: Response) {
+	res.status(404).json({ error: 'Outreach entry not found' });
 }
 
 export function createOutreachRouter(
@@ -90,6 +99,51 @@ export function createOutreachRouter(
 
 		res.set('Cache-Control', 'no-store');
 		res.status(201).json({ entry });
+	});
+
+	router.patch('/:entryId', async (req, res) => {
+		const body = updateBodySchema.safeParse(req.body);
+		if (!body.success) {
+			res.status(400).json({ error: 'Invalid outreach entry' });
+			return;
+		}
+
+		const params = entryParamsSchema.safeParse(req.params);
+		const entry = params.success
+			? await outreachRepository.updateEntry(
+					{
+						organizationId: res.locals.auth.organizationId,
+						prospectId: params.data.prospectId,
+					},
+					params.data.entryId,
+					body.data,
+				)
+			: undefined;
+		if (!entry) {
+			sendEntryNotFound(res);
+			return;
+		}
+
+		res.set('Cache-Control', 'no-store');
+		res.json({ entry });
+	});
+
+	router.delete('/:entryId', async (req, res) => {
+		const params = entryParamsSchema.safeParse(req.params);
+		const isDeleted =
+			params.success &&
+			(await outreachRepository.deleteEntry(
+				{
+					organizationId: res.locals.auth.organizationId,
+					prospectId: params.data.prospectId,
+				},
+				params.data.entryId,
+			));
+		if (!isDeleted) {
+			sendEntryNotFound(res);
+			return;
+		}
+		res.status(204).end();
 	});
 
 	return router;

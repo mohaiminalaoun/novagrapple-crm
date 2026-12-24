@@ -68,3 +68,27 @@ export async function addOutreach(prospectId: string, entry: NewOutreachEntry & 
 	});
 	checkResponse(response, 'Adding outreach');
 }
+
+export async function updateOutreach(
+	prospectId: string,
+	entryId: string,
+	changes: Partial<NewOutreachEntry>,
+): Promise<Omit<OutreachEntry, 'loggedByName'>> {
+	const response = await fetch(`${outreachUrl(prospectId)}/${encodeURIComponent(entryId)}`, {
+		method: 'PATCH',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify(changes),
+	});
+	checkResponse(response, 'Updating outreach');
+	return (await response.json()).entry;
+}
+
+export async function deleteOutreach(prospectId: string, entryId: string) {
+	const response = await fetch(`${outreachUrl(prospectId)}/${encodeURIComponent(entryId)}`, {
+		method: 'DELETE',
+	});
+	// Already gone, for example deleted by a teammate, is what the user asked for.
+	if (response.status !== 404) {
+		checkResponse(response, 'Deleting outreach');
+	}
+}

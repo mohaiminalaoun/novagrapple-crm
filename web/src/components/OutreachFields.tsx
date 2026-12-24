@@ -4,7 +4,7 @@ import { ChoiceGroup } from './ChoiceGroup';
 import { Field } from './Field';
 
 const DIRECTIONS: Record<Direction, string> = {
-	sent: 'Sent by you',
+	sent: 'Sent to them',
 	received: 'Received from them',
 };
 
@@ -13,9 +13,11 @@ const TIMINGS = { now: 'Now', earlier: 'Earlier' };
 type OutreachFieldsProps = {
 	draft: EntryDraft;
 	onChange: (draft: EntryDraft) => void;
+	/** A saved message always has a date, so "Now" is not offered. */
+	isEditing?: boolean;
 };
 
-export function OutreachFields({ draft, onChange }: OutreachFieldsProps) {
+export function OutreachFields({ draft, onChange, isEditing }: OutreachFieldsProps) {
 	const update = (changes: Partial<EntryDraft>) => onChange({ ...draft, ...changes });
 
 	return (
@@ -32,12 +34,14 @@ export function OutreachFields({ draft, onChange }: OutreachFieldsProps) {
 				value={draft.channel}
 				onChange={(channel) => update({ channel })}
 			/>
-			<ChoiceGroup
-				label="When"
-				options={TIMINGS}
-				value={draft.timing}
-				onChange={(timing) => update({ timing })}
-			/>
+			{!isEditing && (
+				<ChoiceGroup
+					label="When"
+					options={TIMINGS}
+					value={draft.timing}
+					onChange={(timing) => update({ timing })}
+				/>
+			)}
 			{draft.timing === 'earlier' && (
 				<Field label="Date and time">
 					<input
