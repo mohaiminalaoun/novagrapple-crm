@@ -1,5 +1,5 @@
 import cookieParser from 'cookie-parser';
-import express, { type ErrorRequestHandler } from 'express';
+import express, { Router, type ErrorRequestHandler } from 'express';
 import { createAuthRouter } from './modules/auth/auth.routes.ts';
 import type { AuthService } from './modules/auth/auth.service.ts';
 import type { ExportRepository } from './modules/exports/exports.repository.ts';
@@ -51,14 +51,16 @@ export function createApp({
 		}
 	});
 
-	app.use('/auth', createAuthRouter(authService));
-	app.use(
+	const api = Router();
+	api.use('/auth', createAuthRouter(authService));
+	api.use(
 		'/prospects/:prospectId/outreach',
 		createOutreachRouter(authService, outreachRepository),
 	);
-	app.use('/exports', createExportRouter(authService, exportRepository));
-	app.use('/gyms', createGymRouter(authService, gymRepository));
-	app.use('/prospects', createProspectRouter(authService, prospectRepository));
+	api.use('/exports', createExportRouter(authService, exportRepository));
+	api.use('/gyms', createGymRouter(authService, gymRepository));
+	api.use('/prospects', createProspectRouter(authService, prospectRepository));
+	app.use('/api', api);
 
 	app.use((_req, res) => {
 		res.status(404).json({ error: 'Not found' });

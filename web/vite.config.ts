@@ -7,7 +7,7 @@ export default defineConfig({
 	plugins: [react()],
 	server: {
 		proxy: {
-			'/api': { target: API_URL, rewrite: (path) => path.replace(/^\/api/, '') },
+			'/api': API_URL,
 		},
 	},
 });

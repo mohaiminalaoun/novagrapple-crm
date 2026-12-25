@@ -53,7 +53,7 @@ before(async () => {
 	});
 	server = app.listen(0, '127.0.0.1');
 	await new Promise((resolve) => server.once('listening', resolve));
-	baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+	baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api`;
 	firstCookie = await createLoggedInOrganization('first@example.com');
 	secondCookie = await createLoggedInOrganization('second@example.com');
 });
