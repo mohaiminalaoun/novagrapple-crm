@@ -57,6 +57,13 @@
       "when": 1798068306322,
       "tag": "0007_drop_prospect_gym_text",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798161022129,
+      "tag": "0008_login_attempts",
+      "breakpoints": true
     }
   ]
 }

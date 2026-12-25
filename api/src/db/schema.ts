@@ -4,6 +4,7 @@ import {
 	check,
 	date,
 	foreignKey,
+	integer,
 	pgEnum,
 	pgTable,
 	primaryKey,
@@ -204,4 +205,14 @@ export const outreachEntries = pgTable(
 		check('outreach_entries_message_not_blank', sql`btrim(${table.message}) <> ''`),
 		check('outreach_entries_note_not_blank', sql`btrim(${table.note}) <> ''`),
 	],
+);
+
+export const loginAttempts = pgTable(
+	'login_attempts',
+	{
+		keyHash: text('key_hash').primaryKey(),
+		count: integer('count').notNull(),
+		expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+	},
+	(table) => [index('login_attempts_expires_index').on(table.expiresAt)],
 );
