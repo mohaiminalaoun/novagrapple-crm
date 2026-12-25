@@ -51,7 +51,7 @@ after(async () => {
 
 function logIn(body: unknown) {
 	const { port } = server.address() as AddressInfo;
-	return fetch(`http://127.0.0.1:${port}/auth/login`, {
+	return fetch(`http://127.0.0.1:${port}/api/auth/login`, {
 		method: 'POST',
 		headers: { 'content-type': 'application/json' },
 		body: JSON.stringify(body),
@@ -101,7 +101,7 @@ async function logInAndGetCookie() {
 }
 
 test('me returns the user and the organization from their membership', async () => {
-	const res = await request('/auth/me', 'GET', await logInAndGetCookie());
+	const res = await request('/api/auth/me', 'GET', await logInAndGetCookie());
 	assert.equal(res.status, 200);
 
 	const [membership] = await database.db.select().from(memberships);
@@ -111,20 +111,20 @@ test('me returns the user and the organization from their membership', async () 
 });
 
 test('me rejects a missing or made-up token', async () => {
-	assert.equal((await request('/auth/me', 'GET')).status, 401);
-	assert.equal((await request('/auth/me', 'GET', 'session=made-up')).status, 401);
+	assert.equal((await request('/api/auth/me', 'GET')).status, 401);
+	assert.equal((await request('/api/auth/me', 'GET', 'session=made-up')).status, 401);
 });
 
 test('logout revokes the session on the server', async () => {
 	const cookie = await logInAndGetCookie();
 
-	assert.equal((await request('/auth/logout', 'POST', cookie)).status, 204);
-	assert.equal((await request('/auth/me', 'GET', cookie)).status, 401);
+	assert.equal((await request('/api/auth/logout', 'POST', cookie)).status, 204);
+	assert.equal((await request('/api/auth/me', 'GET', cookie)).status, 401);
 });
 
 test('an expired session is rejected', async () => {
 	const cookie = await logInAndGetCookie();
 	await database.db.update(sessions).set({ expiresAt: new Date(Date.now() - 1000) });
 
-	assert.equal((await request('/auth/me', 'GET', cookie)).status, 401);
+	assert.equal((await request('/api/auth/me', 'GET', cookie)).status, 401);
 });

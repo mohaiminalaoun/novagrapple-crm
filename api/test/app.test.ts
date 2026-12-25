@@ -74,6 +74,13 @@ test('unknown routes return a JSON 404', async () => {
 	assert.deepEqual(await res.json(), { error: 'Not found' });
 });
 
+test('application routes are served only under /api', async () => {
+	for (const path of ['/auth/me', '/prospects', '/gyms', '/exports/prospects.csv']) {
+		assert.equal((await fetch(`${base}/api${path}`)).status, 401, `/api${path}`);
+		assert.equal((await fetch(`${base}${path}`)).status, 404, path);
+	}
+});
+
 test('malformed JSON is a 400, not a 500', async () => {
 	const res = await fetch(`${base}/health/live`, {
 		method: 'POST',

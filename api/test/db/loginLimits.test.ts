@@ -66,7 +66,7 @@ after(async () => {
 
 function post(server: Server, forwardedFor: string, body: { email: string; password: string }) {
 	const { port } = server.address() as AddressInfo;
-	return fetch(`http://127.0.0.1:${port}/auth/login`, {
+	return fetch(`http://127.0.0.1:${port}/api/auth/login`, {
 		method: 'POST',
 		headers: { 'content-type': 'application/json', 'x-forwarded-for': forwardedFor },
 		body: JSON.stringify(body),
