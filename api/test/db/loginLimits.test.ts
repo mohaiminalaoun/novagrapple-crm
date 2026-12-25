@@ -127,6 +127,16 @@ test('an address is blocked after 30 attempts across different emails', async ()
 	assert.equal(thirtyFirst.status, 429);
 });
 
+test('a blocked address cannot create counters by trying new emails', async () => {
+	await useAttempts(attacker, 30);
+
+	for (const name of ['first', 'second', 'third']) {
+		const res = await logInFrom(attacker, { email: `${name}@example.com` });
+		assert.equal(res.status, 429);
+	}
+	assert.equal(await database.db.$count(loginAttempts), 1);
+});
+
 test('a correct login clears the account counter and only returns its own address attempt', async () => {
 	await useAttempts(`${email} ${gym}`, 4);
 	await useAttempts(gym, 10);

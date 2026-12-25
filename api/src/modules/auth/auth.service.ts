@@ -36,26 +36,18 @@ export function createAuthService(
 		return matches && storedHash !== undefined;
 	}
 
-	async function recordAttempts(accountKey: string, addressKey: string) {
-		const [account, address] = await Promise.all([
-			loginAttempts.recordAttempt(accountKey),
-			loginAttempts.recordAttempt(addressKey),
-		]);
-
-		const exceeded = [];
-		if (account.count > MAX_ATTEMPTS_PER_ACCOUNT_AND_ADDRESS) {
-			exceeded.push(account);
-		}
+	async function findBlockExpiry(accountKey: string, addressKey: string) {
+		// Checked first, so a blocked address cannot fill the table by trying new emails.
+		const address = await loginAttempts.recordAttempt(addressKey);
 		if (address.count > MAX_ATTEMPTS_PER_ADDRESS) {
-			exceeded.push(address);
-		}
-		if (exceeded.length === 0) {
-			return { isBlocked: false as const };
+			return address.expiresAt;
 		}
 
-		const blockedUntil = Math.max(...exceeded.map(({ expiresAt }) => expiresAt.getTime()));
-		const secondsLeft = Math.ceil((blockedUntil - Date.now()) / 1000);
-		return { isBlocked: true as const, retryAfterSeconds: Math.max(1, secondsLeft) };
+		const account = await loginAttempts.recordAttempt(accountKey);
+		if (account.count > MAX_ATTEMPTS_PER_ACCOUNT_AND_ADDRESS) {
+			return account.expiresAt;
+		}
+		return undefined;
 	}
 
 	return {
@@ -72,11 +64,12 @@ export function createAuthService(
 			const addressKey = ipAddress;
 
 			// Counted before the password check, so simultaneous guesses cannot all get through.
-			const attempts = await recordAttempts(accountKey, addressKey);
-			if (attempts.isBlocked) {
+			const blockedUntil = await findBlockExpiry(accountKey, addressKey);
+			if (blockedUntil) {
+				const secondsLeft = Math.ceil((blockedUntil.getTime() - Date.now()) / 1000);
 				return {
 					status: 'blocked' as const,
-					retryAfterSeconds: attempts.retryAfterSeconds,
+					retryAfterSeconds: Math.max(1, secondsLeft),
 				};
 			}
 
