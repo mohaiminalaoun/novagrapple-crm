@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
 import { after, before, test } from 'node:test';
 import { createApp } from '../src/app.ts';
+import { logFailures } from './logFailures.ts';
 
 let isDatabaseUp = true;
 
@@ -51,6 +52,7 @@ const server = createApp({
 	outreachRepository,
 	gymRepository,
 	exportRepository,
+	log: logFailures,
 }).listen(0, '127.0.0.1');
 let base = '';
 

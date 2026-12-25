@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
+import { writeLog } from '../log.ts';
 
 const CONNECTION_TIMEOUT_MS = 5_000;
 
@@ -25,7 +26,7 @@ export function createDatabase(connectionString: string, limits = REQUEST_LIMITS
 
 	// Without a listener, a dropped idle connection crashes the whole process.
 	pool.on('error', (error) => {
-		console.error('Idle database connection failed:', error.message);
+		writeLog('error', 'Idle database connection failed', { reason: error.message });
 	});
 
 	const db = drizzle({ client: pool });

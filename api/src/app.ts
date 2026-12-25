@@ -1,5 +1,6 @@
 import cookieParser from 'cookie-parser';
 import express, { Router, type ErrorRequestHandler } from 'express';
+import type { Log } from './log.ts';
 import { createAuthRouter } from './modules/auth/auth.routes.ts';
 import type { AuthService } from './modules/auth/auth.service.ts';
 import type { ExportRepository } from './modules/exports/exports.repository.ts';
@@ -10,6 +11,7 @@ import type { OutreachRepository } from './modules/outreach/outreach.repository.
 import { createOutreachRouter } from './modules/outreach/outreach.routes.ts';
 import type { ProspectRepository } from './modules/prospects/prospects.repository.ts';
 import { createProspectRouter } from './modules/prospects/prospects.routes.ts';
+import { createRequestLogger } from './requestLog.ts';
 
 type AppDependencies = {
 	checkDatabase: () => Promise<void>;
@@ -18,6 +20,7 @@ type AppDependencies = {
 	outreachRepository: OutreachRepository;
 	gymRepository: GymRepository;
 	exportRepository: ExportRepository;
+	log: Log;
 	trustedProxyCount?: number;
 };
 
@@ -28,12 +31,14 @@ export function createApp({
 	outreachRepository,
 	gymRepository,
 	exportRepository,
+	log,
 	trustedProxyCount = 0,
 }: AppDependencies) {
 	const app = express();
 	app.disable('x-powered-by');
 	// Trusting too many proxies lets visitors fake the address that login limits rely on.
 	app.set('trust proxy', trustedProxyCount);
+	app.use(createRequestLogger(log));
 	app.use(express.json({ limit: '100kb' }));
 	app.use(cookieParser());
 
@@ -75,7 +80,12 @@ export function createApp({
 		if (status === 500) {
 			// Full database errors include query parameters and row values.
 			const { name, code, constraint } = err.cause ?? err;
-			console.error({ name, code, constraint });
+			log('error', 'Unexpected error', {
+				requestId: res.locals.requestId,
+				name,
+				code,
+				constraint,
+			});
 		}
 		res.status(status).json({
 			error: status === 500 ? 'Internal server error' : 'Bad request',

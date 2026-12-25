@@ -14,6 +14,7 @@ import { createExportRepository } from '../../src/modules/exports/exports.reposi
 import { createGymRepository } from '../../src/modules/gyms/gyms.repository.ts';
 import { createOutreachRepository } from '../../src/modules/outreach/outreach.repository.ts';
 import { createProspectRepository } from '../../src/modules/prospects/prospects.repository.ts';
+import { logFailures } from '../logFailures.ts';
 import { createTestDatabase } from './testDatabase.ts';
 
 const password = randomBytes(18).toString('base64');
@@ -74,6 +75,7 @@ before(async () => {
 		outreachRepository: createOutreachRepository(database.db),
 		gymRepository: createGymRepository(database.db),
 		exportRepository: createExportRepository(database.db),
+		log: logFailures,
 	});
 	server = app.listen(0, '127.0.0.1');
 	await new Promise((resolve) => server.once('listening', resolve));
