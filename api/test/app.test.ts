@@ -12,7 +12,7 @@ async function checkDatabase() {
 }
 
 const authService = {
-	logIn: async () => null,
+	logIn: async () => ({ status: 'invalid' as const }),
 	authenticate: async () => undefined,
 	logOut: async () => {},
 };

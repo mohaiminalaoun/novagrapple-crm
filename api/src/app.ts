@@ -18,6 +18,7 @@ type AppDependencies = {
 	outreachRepository: OutreachRepository;
 	gymRepository: GymRepository;
 	exportRepository: ExportRepository;
+	trustedProxyCount?: number;
 };
 
 export function createApp({
@@ -27,9 +28,12 @@ export function createApp({
 	outreachRepository,
 	gymRepository,
 	exportRepository,
+	trustedProxyCount = 0,
 }: AppDependencies) {
 	const app = express();
 	app.disable('x-powered-by');
+	// Trusting too many proxies lets visitors fake the address that login limits rely on.
+	app.set('trust proxy', trustedProxyCount);
 	app.use(express.json({ limit: '100kb' }));
 	app.use(cookieParser());
 

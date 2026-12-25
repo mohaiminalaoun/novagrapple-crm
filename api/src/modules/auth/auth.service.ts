@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { createConcurrencyLimit } from '../shared/concurrencyLimit.ts';
+import { BusyError, createConcurrencyLimit } from '../shared/concurrencyLimit.ts';
 import type { AuthRepository } from './auth.repository.ts';
+import type { LoginAttemptRepository } from './loginAttempts.repository.ts';
 import { hashPassword, verifyPassword } from './password.ts';
 
 const SESSION_LIFETIME_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
@@ -9,12 +10,21 @@ const TOKEN_BYTES = 32; // 256 bits
 // Each password check uses about 128 MB, so a burst of logins could exhaust the server.
 const PASSWORD_CHECK_LIMITS = { maxRunning: 2, maxWaiting: 8 };
 
+const MAX_ATTEMPTS_PER_ACCOUNT_AND_ADDRESS = 5;
+// Higher, because everyone on the same Wi-Fi usually shares one address.
+const MAX_ATTEMPTS_PER_ADDRESS = 30;
+
+type Credentials = { email: string; password: string; ipAddress: string };
+
 // A fast hash is enough here: unlike a password, a random token cannot be guessed.
 export function hashSessionToken(token: string) {
 	return createHash('sha256').update(token).digest('hex');
 }
 
-export function createAuthService(repository: AuthRepository) {
+export function createAuthService(
+	repository: AuthRepository,
+	loginAttempts: LoginAttemptRepository,
+) {
 	const limitPasswordChecks = createConcurrencyLimit(PASSWORD_CHECK_LIMITS);
 	let decoyHash: Promise<string> | undefined;
 
@@ -26,6 +36,20 @@ export function createAuthService(repository: AuthRepository) {
 		return matches && storedHash !== undefined;
 	}
 
+	async function findBlockExpiry(accountKey: string, addressKey: string) {
+		// Checked first, so a blocked address cannot fill the table by trying new emails.
+		const address = await loginAttempts.recordAttempt(addressKey);
+		if (address.count > MAX_ATTEMPTS_PER_ADDRESS) {
+			return address.expiresAt;
+		}
+
+		const account = await loginAttempts.recordAttempt(accountKey);
+		if (account.count > MAX_ATTEMPTS_PER_ACCOUNT_AND_ADDRESS) {
+			return account.expiresAt;
+		}
+		return undefined;
+	}
+
 	return {
 		async authenticate(token: string) {
 			return repository.findActiveSession(hashSessionToken(token));
@@ -35,13 +59,37 @@ export function createAuthService(repository: AuthRepository) {
 			await repository.deleteSession(hashSessionToken(token));
 		},
 
-		async logIn(email: string, password: string) {
+		async logIn({ email, password, ipAddress }: Credentials) {
+			const accountKey = `${email} ${ipAddress}`;
+			const addressKey = ipAddress;
+
+			// Counted before the password check, so simultaneous guesses cannot all get through.
+			const blockedUntil = await findBlockExpiry(accountKey, addressKey);
+			if (blockedUntil) {
+				const secondsLeft = Math.ceil((blockedUntil.getTime() - Date.now()) / 1000);
+				return {
+					status: 'blocked' as const,
+					retryAfterSeconds: Math.max(1, secondsLeft),
+				};
+			}
+
 			const user = await repository.findUserByEmail(email);
-			const isValid = await limitPasswordChecks(() =>
-				passwordMatches(password, user?.passwordHash),
-			);
+			let isValid: boolean;
+			try {
+				isValid = await limitPasswordChecks(() =>
+					passwordMatches(password, user?.passwordHash),
+				);
+			} catch (error) {
+				if (error instanceof BusyError) {
+					await Promise.all([
+						loginAttempts.returnAttempt(accountKey),
+						loginAttempts.returnAttempt(addressKey),
+					]);
+				}
+				throw error;
+			}
 			if (!user || !isValid) {
-				return null;
+				return { status: 'invalid' as const };
 			}
 
 			const token = randomBytes(TOKEN_BYTES).toString('base64url');
@@ -52,7 +100,16 @@ export function createAuthService(repository: AuthRepository) {
 				expiresAt,
 			});
 
+			// The address counter is not cleared: an attacker could reset it by logging in
+			// to an account of their own.
+			await Promise.all([
+				loginAttempts.clearAttempts(accountKey),
+				loginAttempts.returnAttempt(addressKey),
+				loginAttempts.deleteExpiredAttempts(),
+			]);
+
 			return {
+				status: 'success' as const,
 				token,
 				expiresAt,
 				user: { id: user.id, name: user.name, email: user.email },

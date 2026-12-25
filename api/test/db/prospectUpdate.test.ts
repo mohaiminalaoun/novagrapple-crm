@@ -7,6 +7,7 @@ import { createApp } from '../../src/app.ts';
 import { createAccount } from '../../src/modules/auth/accounts.ts';
 import { createAuthRepository } from '../../src/modules/auth/auth.repository.ts';
 import { createAuthService } from '../../src/modules/auth/auth.service.ts';
+import { createLoginAttemptRepository } from '../../src/modules/auth/loginAttempts.repository.ts';
 import { createExportRepository } from '../../src/modules/exports/exports.repository.ts';
 import { createGymRepository } from '../../src/modules/gyms/gyms.repository.ts';
 import { createOutreachRepository } from '../../src/modules/outreach/outreach.repository.ts';
@@ -39,7 +40,10 @@ before(async () => {
 	database = await createTestDatabase();
 	const app = createApp({
 		checkDatabase: async () => {},
-		authService: createAuthService(createAuthRepository(database.db)),
+		authService: createAuthService(
+			createAuthRepository(database.db),
+			createLoginAttemptRepository(database.db),
+		),
 		prospectRepository: createProspectRepository(database.db),
 		outreachRepository: createOutreachRepository(database.db),
 		gymRepository: createGymRepository(database.db),
