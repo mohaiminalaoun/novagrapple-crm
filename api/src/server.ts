@@ -1,6 +1,7 @@
 import { createApp } from './app.ts';
 import { config } from './config.ts';
 import { createDatabase } from './db/client.ts';
+import { writeLog } from './log.ts';
 import { createAuthRepository } from './modules/auth/auth.repository.ts';
 import { createAuthService } from './modules/auth/auth.service.ts';
 import { createLoginAttemptRepository } from './modules/auth/loginAttempts.repository.ts';
@@ -18,9 +19,11 @@ const database = createDatabase(config.DATABASE_URL);
 
 database
 	.checkConnection()
-	.then(() => console.log('Connected to the database'))
+	.then(() => writeLog('info', 'Connected to the database'))
 	.catch((error) =>
-		console.error('Database unreachable:', error.cause?.message ?? error.message),
+		writeLog('error', 'Database unreachable', {
+			reason: error.cause?.message ?? error.message,
+		}),
 	);
 
 const app = createApp({
@@ -33,6 +36,7 @@ const app = createApp({
 	outreachRepository: createOutreachRepository(database.db),
 	gymRepository: createGymRepository(database.db),
 	exportRepository: createExportRepository(database.db),
+	log: writeLog,
 	trustedProxyCount: config.TRUSTED_PROXY_COUNT,
 });
 
@@ -40,7 +44,7 @@ const server = app.listen(config.PORT, config.HOST, (error) => {
 	if (error) {
 		throw error;
 	}
-	console.log(`API listening on http://${config.HOST}:${config.PORT}`);
+	writeLog('info', 'API listening', { host: config.HOST, port: config.PORT });
 });
 
 server.keepAliveTimeout = IDLE_CONNECTION_TIMEOUT_MS;
