@@ -10,6 +10,9 @@ import { createOutreachRepository } from './modules/outreach/outreach.repository
 import { createProspectRepository } from './modules/prospects/prospects.repository.ts';
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
+// Must outlast the load balancer's 60-second idle timeout. If the API closes first,
+// a request can arrive on a closing connection and the visitor gets a 502.
+const IDLE_CONNECTION_TIMEOUT_MS = 65_000;
 
 const database = createDatabase(config.DATABASE_URL);
 
@@ -39,6 +42,8 @@ const server = app.listen(config.PORT, config.HOST, (error) => {
 	}
 	console.log(`API listening on http://${config.HOST}:${config.PORT}`);
 });
+
+server.keepAliveTimeout = IDLE_CONNECTION_TIMEOUT_MS;
 
 function shutdown() {
 	server.close(async () => {
