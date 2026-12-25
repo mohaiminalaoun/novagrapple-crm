@@ -26,6 +26,9 @@ export async function logIn(email: string, password: string) {
 	if (response.status === 400 || response.status === 401) {
 		throw new Error('Invalid email or password');
 	}
+	if (response.status === 503) {
+		throw new Error('The server is busy. Try again in a few seconds.');
+	}
 	if (!response.ok) {
 		throw new Error(UNREACHABLE);
 	}

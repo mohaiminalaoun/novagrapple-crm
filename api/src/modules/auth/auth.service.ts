@@ -1,9 +1,13 @@
 import { createHash, randomBytes } from 'node:crypto';
+import { createConcurrencyLimit } from '../shared/concurrencyLimit.ts';
 import type { AuthRepository } from './auth.repository.ts';
 import { hashPassword, verifyPassword } from './password.ts';
 
 const SESSION_LIFETIME_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 const TOKEN_BYTES = 32; // 256 bits
+
+// Each password check uses about 128 MB, so a burst of logins could exhaust the server.
+const PASSWORD_CHECK_LIMITS = { maxRunning: 2, maxWaiting: 8 };
 
 // A fast hash is enough here: unlike a password, a random token cannot be guessed.
 export function hashSessionToken(token: string) {
@@ -11,6 +15,7 @@ export function hashSessionToken(token: string) {
 }
 
 export function createAuthService(repository: AuthRepository) {
+	const limitPasswordChecks = createConcurrencyLimit(PASSWORD_CHECK_LIMITS);
 	let decoyHash: Promise<string> | undefined;
 
 	// Unknown emails must cost as much time as wrong passwords,
@@ -32,7 +37,9 @@ export function createAuthService(repository: AuthRepository) {
 
 		async logIn(email: string, password: string) {
 			const user = await repository.findUserByEmail(email);
-			const isValid = await passwordMatches(password, user?.passwordHash);
+			const isValid = await limitPasswordChecks(() =>
+				passwordMatches(password, user?.passwordHash),
+			);
 			if (!user || !isValid) {
 				return null;
 			}
