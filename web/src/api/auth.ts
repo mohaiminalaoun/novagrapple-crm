@@ -17,6 +17,12 @@ export async function getCurrentUser(): Promise<User | null> {
 	return (await response.json()).user;
 }
 
+function describeWait(seconds: number) {
+	const minutes = Math.max(1, Math.ceil(seconds / 60));
+	const unit = minutes === 1 ? 'minute' : 'minutes';
+	return `Too many attempts. Try again in ${minutes} ${unit}.`;
+}
+
 export async function logIn(email: string, password: string) {
 	const response = await fetch('/api/auth/login', {
 		method: 'POST',
@@ -25,6 +31,9 @@ export async function logIn(email: string, password: string) {
 	});
 	if (response.status === 400 || response.status === 401) {
 		throw new Error('Invalid email or password');
+	}
+	if (response.status === 429) {
+		throw new Error(describeWait(Number(response.headers.get('retry-after'))));
 	}
 	if (response.status === 503) {
 		throw new Error('The server is busy. Try again in a few seconds.');

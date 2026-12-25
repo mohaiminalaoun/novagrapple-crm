@@ -31,17 +31,25 @@ export function createAuthRouter(authService: AuthService) {
 			return;
 		}
 
-		const session = await authService.logIn(body.data.email, body.data.password);
-		if (!session) {
+		const result = await authService.logIn({
+			...body.data,
+			ipAddress: req.ip ?? 'unknown',
+		});
+		if (result.status === 'blocked') {
+			res.set('Retry-After', String(result.retryAfterSeconds));
+			res.status(429).json({ error: 'Too many attempts. Try again later.' });
+			return;
+		}
+		if (result.status === 'invalid') {
 			res.status(401).json({ error: 'Invalid email or password' });
 			return;
 		}
 
-		res.cookie(SESSION_COOKIE, session.token, {
+		res.cookie(SESSION_COOKIE, result.token, {
 			...cookieOptions,
-			expires: session.expiresAt,
+			expires: result.expiresAt,
 		});
-		res.json({ user: session.user });
+		res.json({ user: result.user });
 	});
 
 	router.get('/me', requireAuth(authService), (_req, res) => {

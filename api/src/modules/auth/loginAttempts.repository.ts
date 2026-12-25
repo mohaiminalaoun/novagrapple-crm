@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { eq, lte, sql } from 'drizzle-orm';
+import { and, eq, gt, lte, sql } from 'drizzle-orm';
 import type { createDatabase } from '../../db/client.ts';
 import { loginAttempts } from '../../db/schema.ts';
 
@@ -33,6 +33,13 @@ export function createLoginAttemptRepository(db: Database) {
 				})
 				.returning({ count: loginAttempts.count, expiresAt: loginAttempts.expiresAt });
 			return attempts!;
+		},
+
+		async returnAttempt(key: string) {
+			await db
+				.update(loginAttempts)
+				.set({ count: sql`${loginAttempts.count} - 1` })
+				.where(and(eq(loginAttempts.keyHash, hashKey(key)), gt(loginAttempts.count, 0)));
 		},
 
 		async clearAttempts(key: string) {

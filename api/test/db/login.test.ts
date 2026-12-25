@@ -8,6 +8,7 @@ import { memberships, sessions } from '../../src/db/schema.ts';
 import { createAccount } from '../../src/modules/auth/accounts.ts';
 import { createAuthRepository } from '../../src/modules/auth/auth.repository.ts';
 import { createAuthService, hashSessionToken } from '../../src/modules/auth/auth.service.ts';
+import { createLoginAttemptRepository } from '../../src/modules/auth/loginAttempts.repository.ts';
 import { createExportRepository } from '../../src/modules/exports/exports.repository.ts';
 import { createGymRepository } from '../../src/modules/gyms/gyms.repository.ts';
 import { createOutreachRepository } from '../../src/modules/outreach/outreach.repository.ts';
@@ -30,7 +31,10 @@ before(async () => {
 
 	const app = createApp({
 		checkDatabase: async () => {},
-		authService: createAuthService(createAuthRepository(database.db)),
+		authService: createAuthService(
+			createAuthRepository(database.db),
+			createLoginAttemptRepository(database.db),
+		),
 		prospectRepository: createProspectRepository(database.db),
 		outreachRepository: createOutreachRepository(database.db),
 		gymRepository: createGymRepository(database.db),
@@ -80,21 +84,6 @@ test('wrong password and unknown email look identical', async () => {
 		assert.equal(res.headers.get('set-cookie'), null);
 		assert.deepEqual(await res.json(), { error: 'Invalid email or password' });
 	}
-});
-
-test('a burst of logins is partly turned away, then login works again', async () => {
-	const responses = await Promise.all(
-		Array.from({ length: 30 }, () => logIn({ email, password: 'not the password' })),
-	);
-
-	const rejected = responses.filter((res) => res.status === 503);
-	const checked = responses.filter((res) => res.status === 401);
-	assert.ok(rejected.length > 0);
-	assert.ok(checked.length >= 10);
-	assert.equal(rejected.length + checked.length, responses.length);
-	assert.equal(rejected[0]!.headers.get('retry-after'), '5');
-
-	assert.equal((await logIn({ email, password })).status, 200);
 });
 
 test('a malformed request is rejected before any lookup', async () => {
