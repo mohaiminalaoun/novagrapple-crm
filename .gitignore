@@ -9,3 +9,10 @@ BUSINESS_PLAN.md
 
 # Local notes and screenshots
 /scratch/
+
+# Terraform. State files can contain secrets.
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash*.log
