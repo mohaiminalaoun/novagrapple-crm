@@ -32,6 +32,26 @@ function awsWithInput(args: string[], input: object) {
 	}
 }
 
+// Refuses to overwrite, because a job that is still running may need what is stored.
+function storeForJob(account: object) {
+	try {
+		awsWithInput(['ssm', 'put-parameter'], {
+			Name: PARAMETER,
+			Type: 'SecureString',
+			Value: JSON.stringify(account),
+		});
+	} catch (error) {
+		if (String((error as { stderr?: string }).stderr).includes('ParameterAlreadyExists')) {
+			throw new Error(
+				'Another account is being created, or an earlier run was interrupted. ' +
+					'If nobody else is running this, clear it and try again:\n' +
+					`aws ssm delete-parameter --region us-east-1 --name ${PARAMETER}`,
+			);
+		}
+		throw error;
+	}
+}
+
 function runJob() {
 	const { services } = aws([
 		'ecs',
@@ -86,13 +106,7 @@ try {
 	const account = await hashAccount(await askForAccount());
 	console.log('Saving the account on AWS. This takes about a minute.');
 
-	awsWithInput(['ssm', 'put-parameter'], {
-		Name: PARAMETER,
-		Type: 'SecureString',
-		Value: JSON.stringify(account),
-		// Replaces anything left behind by a run that was interrupted.
-		Overwrite: true,
-	});
+	storeForJob(account);
 	try {
 		const { exitCode, taskId } = runJob();
 		console.log(readLogs(taskId));
