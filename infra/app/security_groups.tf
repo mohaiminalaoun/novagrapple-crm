@@ -1,4 +1,5 @@
 # Traffic is allowed one step at a time: CloudFront -> load balancer -> API -> database.
+# The rules for the Cloudflare tunnel are in tunnel.tf.
 # Anything without a rule here is refused.
 
 locals {

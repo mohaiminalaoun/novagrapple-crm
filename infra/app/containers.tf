@@ -59,6 +59,12 @@ resource "aws_iam_role_policy" "start_containers" {
         Resource = aws_ssm_parameter.database_password.arn
       },
       {
+        Sid      = "ReadTunnelToken"
+        Effect   = "Allow"
+        Action   = "ssm:GetParameters"
+        Resource = local.tunnel_token_arn
+      },
+      {
         Sid      = "WriteLogs"
         Effect   = "Allow"
         Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
