@@ -15,6 +15,8 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 COPY --from=build /app/dist ./dist
 COPY drizzle ./drizzle
+# Amazon's public certificates, used to check that the database is really RDS.
+COPY certs ./certs
 USER node
 EXPOSE 3002
 # Start node directly, because npm may not pass on the signal to shut down.
