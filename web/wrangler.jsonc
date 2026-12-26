@@ -1,0 +1,15 @@
+{
+	// Cloudflare serves the built website from here. The API is not part of this:
+	// a separate route in Cloudflare sends /api/* to the tunnel instead.
+	"name": "novagrapple-crm",
+	"compatibility_date": "2026-12-01",
+	"assets": {
+		"directory": "./dist",
+		// Addresses such as /prospects are drawn by index.html and are not real files.
+		"not_found_handling": "single-page-application",
+	},
+	"routes": [{ "pattern": "crm.novagrapple.com/*", "zone_name": "novagrapple.com" }],
+	// Keeps the website on one address. Logins would not work on the others.
+	"workers_dev": false,
+	"preview_urls": false,
+}

@@ -1,4 +1,4 @@
-# Private, so the only way in from the internet is through CloudFront.
+# Private, so the only way in from the internet is through CloudFront or the tunnel.
 resource "aws_lb" "api" {
   name               = "novagrapple-api"
   internal           = true
@@ -60,7 +60,7 @@ resource "aws_ecs_task_definition" "api" {
     cpu_architecture        = "ARM64"
   }
 
-  container_definitions = jsonencode([{
+  container_definitions = jsonencode([local.tunnel_container, {
     name                   = "api"
     image                  = local.api_image
     essential              = true
@@ -68,8 +68,8 @@ resource "aws_ecs_task_definition" "api" {
     portMappings           = [{ containerPort = local.api_port }]
     environment = [
       { name = "DATABASE_URL", value = local.database_url },
-      # CloudFront and the load balancer. A wrong number would make the login limits
-      # count the wrong address.
+      # The load balancer, plus the tunnel or CloudFront in front of it. A wrong number
+      # would make the login limits count the wrong address.
       { name = "TRUSTED_PROXY_COUNT", value = "2" },
     ]
     secrets = [{ name = "PGPASSWORD", valueFrom = aws_ssm_parameter.database_password.arn }]
