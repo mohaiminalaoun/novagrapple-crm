@@ -13,9 +13,17 @@ export const accountSchema = z.object({
 	password: z.string().min(12, 'Use at least 12 characters').max(200),
 });
 
-export async function createAccount(db: Database, input: z.input<typeof accountSchema>) {
-	const { organizationName, name, email, password } = accountSchema.parse(input);
-	const passwordHash = await hashPassword(password);
+const hashedAccountSchema = accountSchema
+	.omit({ password: true })
+	.extend({ passwordHash: z.string().startsWith('scrypt$') });
+
+export async function hashAccount(input: z.input<typeof accountSchema>) {
+	const { password, ...details } = accountSchema.parse(input);
+	return { ...details, passwordHash: await hashPassword(password) };
+}
+
+export async function saveAccount(db: Database, input: z.input<typeof hashedAccountSchema>) {
+	const { organizationName, name, email, passwordHash } = hashedAccountSchema.parse(input);
 
 	return db.transaction(async (tx) => {
 		const [existing] = await tx
@@ -29,6 +37,14 @@ export async function createAccount(db: Database, input: z.input<typeof accountS
 		const [user] = await tx.insert(users).values({ name, email, passwordHash }).returning();
 		await tx.insert(memberships).values({ userId: user!.id, organizationId: organization.id });
 
-		return { userId: user!.id, organizationId: organization.id };
+		return {
+			userId: user!.id,
+			organizationId: organization.id,
+			isNewOrganization: !existing,
+		};
 	});
+}
+
+export async function createAccount(db: Database, input: z.input<typeof accountSchema>) {
+	return saveAccount(db, await hashAccount(input));
 }
