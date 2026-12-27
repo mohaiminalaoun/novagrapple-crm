@@ -15,6 +15,12 @@ const SHUTDOWN_TIMEOUT_MS = 10_000;
 // a request can arrive on a closing connection and the visitor gets a 502.
 const IDLE_CONNECTION_TIMEOUT_MS = 65_000;
 
+// Temporary: proves that a version which cannot start never replaces the running one.
+// Only production sets NODE_ENV, so the tests do not catch this.
+if (process.env.NODE_ENV === 'production') {
+	throw new Error('Rollback drill: this version crashes on purpose');
+}
+
 const database = createDatabase(config.DATABASE_URL);
 
 database
