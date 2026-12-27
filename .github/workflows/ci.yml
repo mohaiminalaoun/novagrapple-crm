@@ -81,18 +81,23 @@ jobs:
   release:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: [api, web]
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    # Waits for an approval, and only then can this job read the Cloudflare token.
+    # The API runs on ARM computers, so its image is built on one.
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 50
+    permissions:
+      contents: read
+      # Lets GitHub sign the token that AWS swaps for temporary credentials.
+      id-token: write
+    # Waits for an approval, and only then can this job sign in to AWS or Cloudflare.
     environment:
       name: production
       url: https://crm.novagrapple.com
     concurrency:
       group: release
       cancel-in-progress: false
-    defaults:
-      run:
-        working-directory: web
+    env:
+      AWS_REGION: us-east-1
+      REGISTRY: ${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.us-east-1.amazonaws.com
     steps:
       - uses: actions/checkout@v7
         with:
@@ -111,16 +116,49 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: web/package-lock.json
-      - run: npm ci
-      - run: npm run build
+      # Both parts are built before anything live is touched.
+      - name: Build the website
+        working-directory: web
+        run: npm ci && npm run build
+      - name: Build the API
+        # Without provenance, each release is stored as one image instead of three. The
+        # image store only keeps the 10 newest.
+        run: docker build --provenance=false --tag api api
+      - name: Sign in to AWS
+        # Pinned to v6.3.3 by its exact commit, because it handles AWS credentials.
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739
+        with:
+          role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/novagrapple-release
+          aws-region: us-east-1
+      - name: Upload the API image
+        id: image
+        run: |
+          tag=${GITHUB_SHA::7}
+          image=$REGISTRY/novagrapple-api:$tag
+          # Running a release again must reuse its image, because labels cannot be moved.
+          if aws ecr describe-images --repository-name novagrapple-api --image-ids "imageTag=$tag" >/dev/null 2>&1; then
+            echo "$tag is already uploaded"
+          else
+            aws ecr get-login-password | docker login --username AWS --password-stdin "$REGISTRY"
+            docker tag api "$image"
+            docker push --quiet "$image"
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      # The API goes first, because new pages may need new endpoints.
+      - name: Update the database and release the API
+        env:
+          TAG: ${{ steps.image.outputs.tag }}
+        run: .github/scripts/release-api.sh "$REGISTRY/novagrapple-api:$TAG"
       - name: Publish the website
+        working-directory: web
         run: ./node_modules/.bin/wrangler deploy
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       # The names of the built files change with their contents, so the live page only
       # mentions this script if this version is being served.
-      - name: Check that the new version is live
+      - name: Check that the new website is live
+        working-directory: web
         run: |
           script=$(grep -o '/assets/index-[^"]*\.js' dist/index.html)
           for attempt in 1 2 3 4 5 6; do
