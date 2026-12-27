@@ -1,6 +1,6 @@
 locals {
   # The commit that the image was built from.
-  api_image_tag = "a4b41e6"
+  api_image_tag = "d1ebc98"
 
   api_image = "${aws_ecr_repository.api.repository_url}:${local.api_image_tag}"
 
@@ -63,6 +63,12 @@ resource "aws_iam_role_policy" "start_containers" {
         Effect   = "Allow"
         Action   = "ssm:GetParameters"
         Resource = local.tunnel_token_arn
+      },
+      {
+        Sid      = "ReadNewAccount"
+        Effect   = "Allow"
+        Action   = "ssm:GetParameters"
+        Resource = local.new_account_arn
       },
       {
         Sid      = "WriteLogs"
