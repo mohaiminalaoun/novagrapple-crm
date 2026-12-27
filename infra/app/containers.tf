@@ -1,5 +1,6 @@
 locals {
-  # The commit that the image was built from.
+  # Only a starting point: releases copy these jobs and use their own image. After
+  # changing a job in Terraform, release again so that it runs the newest image.
   api_image_tag = "d1ebc98"
 
   api_image = "${aws_ecr_repository.api.repository_url}:${local.api_image_tag}"

@@ -119,4 +119,9 @@ resource "aws_ecs_service" "api" {
   # AWS refuses a service whose target group has no load balancer yet, and a container
   # cannot start before its role has permissions.
   depends_on = [aws_lb_listener.api, aws_iam_role_policy.start_containers]
+
+  # Releases choose the version. Without this, Terraform would put an old one back.
+  lifecycle {
+    ignore_changes = [task_definition]
+  }
 }
