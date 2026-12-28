@@ -490,6 +490,15 @@ tbody tr:hover {
 	outline-offset: -2px;
 }
 
+/* AI access */
+.secret {
+	font-family: ui-monospace, Menlo, Consolas, monospace;
+}
+.row-action {
+	text-align: right;
+	white-space: nowrap;
+}
+
 /* Prospect page */
 .profile-row {
 	display: flex;

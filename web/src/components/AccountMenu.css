@@ -76,9 +76,10 @@
 .account-menu-email {
 	color: var(--ng-ink-secondary);
 }
+.account-menu a,
 .account-menu button {
+	display: block;
 	width: 100%;
-	margin-top: 12px;
 	padding: 10px;
 	font: inherit;
 	text-align: left;
@@ -88,6 +89,10 @@
 	border-radius: var(--radius);
 	cursor: pointer;
 }
+.account-menu a {
+	margin-top: 12px;
+}
+.account-menu a:hover,
 .account-menu button:hover {
 	background: var(--ng-raised-hover);
 }
