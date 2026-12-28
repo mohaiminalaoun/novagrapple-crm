@@ -13,6 +13,7 @@ const LOGGABLE_SEGMENTS = new Set([
 	'live',
 	'login',
 	'logout',
+	'mcp',
 	'me',
 	'messages.csv',
 	'outreach',

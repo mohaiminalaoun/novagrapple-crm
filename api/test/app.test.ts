@@ -23,6 +23,7 @@ const prospectRepository = {
 	findProspect: async () => undefined,
 	updateProspect: async () => undefined,
 	listProspects: async () => ({ prospects: [], nextCursor: undefined }),
+	searchProspects: async () => ({ prospects: [], nextCursor: undefined, total: 0 }),
 };
 
 const outreachRepository = {

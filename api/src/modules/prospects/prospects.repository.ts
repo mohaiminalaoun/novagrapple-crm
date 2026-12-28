@@ -1,4 +1,15 @@
-import { and, desc, eq, sql } from 'drizzle-orm';
+import {
+	and,
+	count,
+	desc,
+	eq,
+	gte,
+	inArray,
+	lte,
+	sql,
+	type AnyColumn,
+	type SQL,
+} from 'drizzle-orm';
 import type { createDatabase } from '../../db/client.ts';
 import { gyms, outreachEntries, prospects } from '../../db/schema.ts';
 import { findOrCreateGym } from '../gyms/gyms.repository.ts';
@@ -19,6 +30,15 @@ export type NewProspect = Pick<
 export type FirstEntry = NewOutreachEntry & { loggedBy: string };
 
 export type ProspectChanges = Partial<Pick<typeof prospects.$inferInsert, 'stage' | 'followUpOn'>>;
+
+export type ProspectFilters = {
+	name?: string;
+	city?: string;
+	gym?: string;
+	stages?: (typeof prospects.$inferSelect)['stage'][];
+	followUpFrom?: string;
+	followUpTo?: string;
+};
 
 export type ContactField = 'handle' | 'phone' | 'email';
 
@@ -92,6 +112,50 @@ function toRejection(error: unknown): ProspectRejection | undefined {
 		return { status: 'unknown-gym' };
 	}
 	return undefined;
+}
+
+// Unlike "like", this gives no special meaning to % and _ in the text.
+function containsText(column: AnyColumn, value: string | undefined) {
+	return value ? sql`strpos(lower(${column}), lower(${value})) > 0` : undefined;
+}
+
+function matchesFilters(organizationId: string, filters: ProspectFilters) {
+	const { name, city, gym, stages, followUpFrom, followUpTo } = filters;
+	return and(
+		eq(prospects.organizationId, organizationId),
+		containsText(prospects.name, name),
+		containsText(prospects.city, city),
+		containsText(gyms.name, gym),
+		stages ? inArray(prospects.stage, stages) : undefined,
+		followUpFrom ? gte(prospects.followUpOn, followUpFrom) : undefined,
+		followUpTo ? lte(prospects.followUpOn, followUpTo) : undefined,
+	);
+}
+
+async function readPage(
+	db: Pick<Database, 'select'>,
+	condition: SQL | undefined,
+	limit: number,
+	after?: PageCursor,
+) {
+	const olderThanCursor =
+		after &&
+		sql`(${prospects.createdAt}, ${prospects.id}) < (${after.time}::timestamptz, ${after.id}::uuid)`;
+
+	const rows = await db
+		.select({ ...publicColumns, createdAt: exactTime(prospects.createdAt) })
+		.from(prospects)
+		.leftJoin(gyms, gymOfProspect)
+		.where(and(condition, olderThanCursor))
+		.orderBy(desc(prospects.createdAt), desc(prospects.id))
+		.limit(limit + 1);
+
+	const page = rows.slice(0, limit);
+	const last = page.at(-1);
+	const nextCursor: PageCursor | undefined =
+		rows.length > limit && last ? { time: last.createdAt, id: last.id } : undefined;
+
+	return { prospects: page.map(({ createdAt, ...prospect }) => prospect), nextCursor };
 }
 
 export function createProspectRepository(db: Database) {
@@ -189,30 +253,30 @@ export function createProspectRepository(db: Database) {
 			after?: PageCursor,
 			gymId?: string,
 		) {
-			const olderThanCursor =
-				after &&
-				sql`(${prospects.createdAt}, ${prospects.id}) < (${after.time}::timestamptz, ${after.id}::uuid)`;
+			const condition = and(
+				eq(prospects.organizationId, organizationId),
+				gymId ? eq(prospects.gymId, gymId) : undefined,
+			);
+			return readPage(db, condition, limit, after);
+		},
 
-			const rows = await db
-				.select({ ...publicColumns, createdAt: exactTime(prospects.createdAt) })
-				.from(prospects)
-				.leftJoin(gyms, gymOfProspect)
-				.where(
-					and(
-						eq(prospects.organizationId, organizationId),
-						gymId ? eq(prospects.gymId, gymId) : undefined,
-						olderThanCursor,
-					),
-				)
-				.orderBy(desc(prospects.createdAt), desc(prospects.id))
-				.limit(limit + 1);
-
-			const page = rows.slice(0, limit);
-			const last = page.at(-1);
-			const nextCursor: PageCursor | undefined =
-				rows.length > limit && last ? { time: last.createdAt, id: last.id } : undefined;
-
-			return { prospects: page.map(({ createdAt, ...prospect }) => prospect), nextCursor };
+		/** The total counts every match, not only this page. */
+		async searchProspects(
+			organizationId: string,
+			filters: ProspectFilters,
+			limit: number,
+			after?: PageCursor,
+		) {
+			const condition = matchesFilters(organizationId, filters);
+			const [page, [counted]] = await Promise.all([
+				readPage(db, condition, limit, after),
+				db
+					.select({ total: count() })
+					.from(prospects)
+					.leftJoin(gyms, gymOfProspect)
+					.where(condition),
+			]);
+			return { ...page, total: counted!.total };
 		},
 	};
 }

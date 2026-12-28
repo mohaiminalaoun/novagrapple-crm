@@ -139,6 +139,7 @@ test('only known words from an address are logged', () => {
 		'/api/prospects/:id/outreach/:id',
 	);
 	assert.equal(describePath('/api/gyms/coach@example.com'), '/api/gyms/:id');
+	assert.equal(describePath('/api/mcp'), '/api/mcp');
 	assert.equal(describePath('/api/exports/messages.csv'), '/api/exports/messages.csv');
 	assert.equal(describePath('/a'.repeat(1000)), 'unknown');
 });

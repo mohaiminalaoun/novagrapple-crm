@@ -2,7 +2,7 @@ import { sql, type AnyColumn } from 'drizzle-orm';
 import { z } from 'zod';
 import { decodeCursor } from './cursor.ts';
 
-const cursorParameter = z
+export const cursorParameter = z
 	.string()
 	.max(200)
 	.transform((value, context) => {

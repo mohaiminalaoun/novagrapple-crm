@@ -1,6 +1,6 @@
 import cookieParser from 'cookie-parser';
 import express, { Router, type ErrorRequestHandler } from 'express';
-import type { Log } from './log.ts';
+import { describeError, type Log } from './log.ts';
 import { createApiKeyRouter } from './modules/apiKeys/apiKeys.routes.ts';
 import type { ApiKeyService } from './modules/apiKeys/apiKeys.service.ts';
 import { createAuthRouter } from './modules/auth/auth.routes.ts';
@@ -9,6 +9,7 @@ import type { ExportRepository } from './modules/exports/exports.repository.ts';
 import { createExportRouter } from './modules/exports/exports.routes.ts';
 import type { GymRepository } from './modules/gyms/gyms.repository.ts';
 import { createGymRouter } from './modules/gyms/gyms.routes.ts';
+import { createMcpRouter } from './modules/mcp/mcp.routes.ts';
 import type { OutreachRepository } from './modules/outreach/outreach.repository.ts';
 import { createOutreachRouter } from './modules/outreach/outreach.routes.ts';
 import type { ProspectRepository } from './modules/prospects/prospects.repository.ts';
@@ -69,6 +70,7 @@ export function createApp({
 	api.use('/api-keys', createApiKeyRouter(authService, apiKeyService));
 	api.use('/exports', createExportRouter(authService, exportRepository));
 	api.use('/gyms', createGymRouter(authService, gymRepository));
+	api.use('/mcp', createMcpRouter({ apiKeyService, prospectRepository, log }));
 	api.use('/prospects', createProspectRouter(authService, prospectRepository));
 	app.use('/api', api);
 
@@ -83,13 +85,9 @@ export function createApp({
 		const status = err.status >= 400 && err.status < 500 ? err.status : 500;
 		// Client errors can carry the request body, which may hold contact details.
 		if (status === 500) {
-			// Full database errors include query parameters and row values.
-			const { name, code, constraint } = err.cause ?? err;
 			log('error', 'Unexpected error', {
 				requestId: res.locals.requestId,
-				name,
-				code,
-				constraint,
+				...describeError(err),
 			});
 		}
 		res.status(status).json({
