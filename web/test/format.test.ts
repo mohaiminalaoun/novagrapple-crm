@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { followUpLabel, followUpStatus } from '../src/data/format.ts';
+import { followUpLabel, followUpStatus, initials } from '../src/data/format.ts';
 
 test('a late follow-up says how many days late it is', () => {
 	assert.equal(followUpLabel('2026-12-22', '2026-12-23'), '1 day late');
@@ -21,4 +21,10 @@ test('follow-up status compares calendar dates', () => {
 	assert.equal(followUpStatus('2026-12-22', '2026-12-23'), 'late');
 	assert.equal(followUpStatus('2026-12-23', '2026-12-23'), 'today');
 	assert.equal(followUpStatus('2026-12-24', '2026-12-23'), 'later');
+});
+
+test('initials use the first and last name', () => {
+	assert.equal(initials('Sam Rivera'), 'SR');
+	assert.equal(initials('Sam de la Cruz'), 'SC');
+	assert.equal(initials('  sam '), 'S');
 });

@@ -16,6 +16,13 @@ export function firstName(name: string) {
 	return name.trim().split(/\s+/)[0]!;
 }
 
+export function initials(name: string) {
+	const words = name.trim().split(/\s+/);
+	const first = words[0]!;
+	const last = words.length > 1 ? words.at(-1)! : '';
+	return (first.charAt(0) + last.charAt(0)).toUpperCase();
+}
+
 export function followUpStatus(date: string, today: string): FollowUpStatus {
 	if (date === today) {
 		return 'today';
