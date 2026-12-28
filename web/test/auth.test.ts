@@ -26,3 +26,9 @@ test('a busy server asks for a short wait', async () => {
 		message: 'The server is busy. Try again in a few seconds.',
 	});
 });
+
+test('a successful login returns who logged in', async () => {
+	const user = { id: '1', name: 'Sam Rivera', email: 'sam@example.com' };
+	mock.method(globalThis, 'fetch', async () => Response.json({ user }));
+	assert.deepEqual(await logIn('sam@example.com', 'right'), user);
+});

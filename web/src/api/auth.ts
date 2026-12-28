@@ -23,7 +23,7 @@ function describeWait(seconds: number) {
 	return `Too many attempts. Try again in ${minutes} ${unit}.`;
 }
 
-export async function logIn(email: string, password: string) {
+export async function logIn(email: string, password: string): Promise<User> {
 	const response = await fetch('/api/auth/login', {
 		method: 'POST',
 		headers: { 'content-type': 'application/json' },
@@ -41,6 +41,7 @@ export async function logIn(email: string, password: string) {
 	if (!response.ok) {
 		throw new Error(UNREACHABLE);
 	}
+	return (await response.json()).user;
 }
 
 export async function logOut() {
