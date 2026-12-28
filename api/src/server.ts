@@ -2,6 +2,8 @@ import { createApp } from './app.ts';
 import { config } from './config.ts';
 import { createDatabase } from './db/client.ts';
 import { writeLog } from './log.ts';
+import { createApiKeyRepository } from './modules/apiKeys/apiKeys.repository.ts';
+import { createApiKeyService } from './modules/apiKeys/apiKeys.service.ts';
 import { createAuthRepository } from './modules/auth/auth.repository.ts';
 import { createAuthService } from './modules/auth/auth.service.ts';
 import { createLoginAttemptRepository } from './modules/auth/loginAttempts.repository.ts';
@@ -32,6 +34,7 @@ const app = createApp({
 		createAuthRepository(database.db),
 		createLoginAttemptRepository(database.db),
 	),
+	apiKeyService: createApiKeyService(createApiKeyRepository(database.db)),
 	prospectRepository: createProspectRepository(database.db),
 	outreachRepository: createOutreachRepository(database.db),
 	gymRepository: createGymRepository(database.db),

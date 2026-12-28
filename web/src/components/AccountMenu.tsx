@@ -1,5 +1,5 @@
-import { useId, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useId, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router';
 import { logOut, type User } from '../api/auth';
 import { initials } from '../data/format';
 import { FormError } from './FormError';
@@ -8,6 +8,7 @@ import './AccountMenu.css';
 export function AccountMenu({ user }: { user: User }) {
 	const navigate = useNavigate();
 	const menuId = useId();
+	const menu = useRef<HTMLDivElement>(null);
 	const [error, setError] = useState('');
 
 	async function handleLogOut() {
@@ -30,9 +31,12 @@ export function AccountMenu({ user }: { user: User }) {
 			>
 				<span>{initials(user.name)}</span>
 			</button>
-			<div className="account-menu" id={menuId} popover="auto">
+			<div ref={menu} className="account-menu" id={menuId} popover="auto">
 				<p className="account-menu-name">{user.name}</p>
 				<p className="account-menu-email">{user.email}</p>
+				<Link to="/ai-access" onClick={() => menu.current!.hidePopover()}>
+					AI access
+				</Link>
 				<button type="button" onClick={handleLogOut}>
 					Log out
 				</button>

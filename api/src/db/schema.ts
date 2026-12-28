@@ -163,6 +163,31 @@ export const sessions = pgTable('sessions', {
 	createdAt: createdAt(),
 });
 
+export const apiKeys = pgTable(
+	'api_keys',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		userId: uuid('user_id').notNull(),
+		organizationId: uuid('organization_id').notNull(),
+		name: text('name').notNull(),
+		keyHash: text('key_hash').notNull(),
+		expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+		lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
+		createdAt: createdAt(),
+	},
+	(table) => [
+		// Pointing at the membership deletes a person's keys when they leave the organization.
+		foreignKey({
+			name: 'api_keys_membership_fk',
+			columns: [table.userId, table.organizationId],
+			foreignColumns: [memberships.userId, memberships.organizationId],
+		}).onDelete('cascade'),
+		uniqueIndex('api_keys_key_hash_unique').on(table.keyHash),
+		index('api_keys_owner_index').on(table.userId, table.organizationId, table.createdAt),
+		check('api_keys_name_not_blank', sql`btrim(${table.name}) <> ''`),
+	],
+);
+
 export const outreachChannel = pgEnum('outreach_channel', [
 	'instagram',
 	'email',

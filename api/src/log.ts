@@ -9,3 +9,9 @@ export const writeLog: Log = (level, message, fields) => {
 		console.log(line);
 	}
 };
+
+/** Full database errors include query parameters and row values, so only these are safe to log. */
+export function describeError(error: unknown): LogFields {
+	const { name, code, constraint } = ((error as Error)?.cause ?? error ?? {}) as LogFields;
+	return { name, code, constraint };
+}
