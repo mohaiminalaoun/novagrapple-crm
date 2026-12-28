@@ -5,6 +5,8 @@ import type { AddressInfo } from 'node:net';
 import { after, before, beforeEach, test } from 'node:test';
 import { createApp } from '../../src/app.ts';
 import { loginAttempts } from '../../src/db/schema.ts';
+import { createApiKeyRepository } from '../../src/modules/apiKeys/apiKeys.repository.ts';
+import { createApiKeyService } from '../../src/modules/apiKeys/apiKeys.service.ts';
 import { createAccount } from '../../src/modules/auth/accounts.ts';
 import { createAuthRepository } from '../../src/modules/auth/auth.repository.ts';
 import { createAuthService } from '../../src/modules/auth/auth.service.ts';
@@ -31,6 +33,7 @@ async function startServer(trustedProxyCount: number) {
 	const app = createApp({
 		checkDatabase: async () => {},
 		authService: createAuthService(createAuthRepository(database.db), attempts),
+		apiKeyService: createApiKeyService(createApiKeyRepository(database.db)),
 		prospectRepository: createProspectRepository(database.db),
 		outreachRepository: createOutreachRepository(database.db),
 		gymRepository: createGymRepository(database.db),

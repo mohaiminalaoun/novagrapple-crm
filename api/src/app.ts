@@ -1,6 +1,8 @@
 import cookieParser from 'cookie-parser';
 import express, { Router, type ErrorRequestHandler } from 'express';
 import type { Log } from './log.ts';
+import { createApiKeyRouter } from './modules/apiKeys/apiKeys.routes.ts';
+import type { ApiKeyService } from './modules/apiKeys/apiKeys.service.ts';
 import { createAuthRouter } from './modules/auth/auth.routes.ts';
 import type { AuthService } from './modules/auth/auth.service.ts';
 import type { ExportRepository } from './modules/exports/exports.repository.ts';
@@ -16,6 +18,7 @@ import { createRequestLogger } from './requestLog.ts';
 type AppDependencies = {
 	checkDatabase: () => Promise<void>;
 	authService: AuthService;
+	apiKeyService: ApiKeyService;
 	prospectRepository: ProspectRepository;
 	outreachRepository: OutreachRepository;
 	gymRepository: GymRepository;
@@ -27,6 +30,7 @@ type AppDependencies = {
 export function createApp({
 	checkDatabase,
 	authService,
+	apiKeyService,
 	prospectRepository,
 	outreachRepository,
 	gymRepository,
@@ -62,6 +66,7 @@ export function createApp({
 		'/prospects/:prospectId/outreach',
 		createOutreachRouter(authService, outreachRepository),
 	);
+	api.use('/api-keys', createApiKeyRouter(authService, apiKeyService));
 	api.use('/exports', createExportRouter(authService, exportRepository));
 	api.use('/gyms', createGymRouter(authService, gymRepository));
 	api.use('/prospects', createProspectRouter(authService, prospectRepository));

@@ -39,6 +39,13 @@ const gymRepository = {
 	listGyms: async () => ({ gyms: [], nextCursor: undefined }),
 };
 
+const apiKeyService = {
+	createKey: async () => ({ status: 'limit-reached' as const }),
+	authenticate: async () => undefined,
+	listKeys: async () => [],
+	revokeKey: async () => false,
+};
+
 const exportRepository = {
 	allProspects: async () => [],
 	allMessages: async () => [],
@@ -48,6 +55,7 @@ const exportRepository = {
 const server = createApp({
 	checkDatabase,
 	authService,
+	apiKeyService,
 	prospectRepository,
 	outreachRepository,
 	gymRepository,

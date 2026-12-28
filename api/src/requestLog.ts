@@ -4,6 +4,7 @@ import type { Log } from './log.ts';
 
 const LOGGABLE_SEGMENTS = new Set([
 	'api',
+	'api-keys',
 	'auth',
 	'exports',
 	'gyms',
