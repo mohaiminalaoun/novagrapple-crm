@@ -1,21 +1,11 @@
-import { useState } from 'react';
-import { Link, NavLink, Outlet, useNavigate } from 'react-router';
-import { logOut } from './api/auth';
+import { Link, NavLink, Outlet, useLoaderData } from 'react-router';
+import type { User } from './api/auth';
+import { AccountMenu } from './components/AccountMenu';
 import { PaletteToggle } from './components/PaletteToggle';
 import { Wordmark } from './components/Wordmark';
 
 export function Layout() {
-	const navigate = useNavigate();
-	const [hasLogOutFailed, setHasLogOutFailed] = useState(false);
-
-	async function handleLogOut() {
-		try {
-			await logOut();
-			navigate('/login', { replace: true });
-		} catch {
-			setHasLogOutFailed(true);
-		}
-	}
+	const user = useLoaderData<User>();
 
 	return (
 		<div className="shell">
@@ -26,10 +16,8 @@ export function Layout() {
 				<nav aria-label="Main">
 					<NavLink to="/prospects">Prospects</NavLink>
 					<NavLink to="/gyms">Gyms</NavLink>
-					<button type="button" onClick={handleLogOut}>
-						{hasLogOutFailed ? 'Log out failed, retry' : 'Log out'}
-					</button>
 					<PaletteToggle />
+					<AccountMenu user={user} />
 				</nav>
 			</header>
 			<main>

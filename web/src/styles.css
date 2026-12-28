@@ -100,8 +100,7 @@ nav {
 	align-items: center;
 	gap: 24px;
 }
-nav a,
-nav button:not(.palette-toggle) {
+nav a {
 	padding: 8px 0;
 	font: inherit;
 	color: var(--ng-ink-secondary);
@@ -116,8 +115,7 @@ nav a.active {
 	color: var(--ng-ink);
 	border-color: var(--ng-accent);
 }
-nav a:hover,
-nav button:hover {
+nav a:hover {
 	color: var(--ng-ink);
 }
 .palette-toggle {
@@ -575,9 +573,6 @@ tbody tr:hover {
 	/* Leaves room for the links; the name stays readable to screen readers. */
 	.home .wordmark {
 		font-size: 0;
-	}
-	nav button {
-		white-space: nowrap;
 	}
 	.wordmark small,
 	.city {

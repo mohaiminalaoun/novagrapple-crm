@@ -1,0 +1,101 @@
+.account {
+	flex: none;
+}
+.avatar {
+	position: relative;
+	display: grid;
+	place-items: center;
+	width: 40px;
+	height: 40px;
+	padding: 0;
+	overflow: hidden;
+	font: 600 0.8125rem var(--sans);
+	letter-spacing: 0.04em;
+	color: var(--ng-accent-text);
+	background: var(--ng-accent-subtle);
+	border: 1px solid var(--ng-accent);
+	border-radius: 50%;
+	cursor: pointer;
+	transition:
+		color 250ms ease,
+		box-shadow 250ms ease;
+}
+/* Gold that rises to fill the circle. */
+.avatar::before {
+	content: '';
+	position: absolute;
+	inset: -1px;
+	background: var(--ng-accent);
+	border-radius: 50%;
+	transform: translateY(101%);
+	transition: transform 300ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.avatar span {
+	position: relative;
+}
+.avatar:hover,
+.account:has(:popover-open) .avatar {
+	color: var(--ng-on-accent);
+	box-shadow: 0 0 0 4px var(--ng-accent-subtle);
+}
+.avatar:hover::before,
+.account:has(:popover-open) .avatar::before {
+	transform: none;
+}
+
+/* An open popover is placed against the page, so this repeats the top bar's side padding. */
+.account-menu {
+	position: absolute;
+	inset: 60px max(var(--page-gutter), calc((100% - var(--page-width)) / 2)) auto auto;
+	width: max-content;
+	min-width: 200px;
+	max-width: min(320px, calc(100% - 2 * var(--page-gutter)));
+	margin: 0;
+	padding: 14px 8px 8px;
+	overflow-wrap: anywhere;
+	color: var(--ng-ink);
+	background: var(--ng-raised);
+	border: 1px solid var(--ng-border-control);
+	border-radius: 10px;
+	transition:
+		opacity 150ms ease,
+		transform 150ms ease;
+}
+@starting-style {
+	.account-menu:popover-open {
+		opacity: 0;
+		transform: translateY(-6px);
+	}
+}
+.account-menu p {
+	padding: 0 10px;
+}
+.account-menu-name {
+	font-weight: 600;
+}
+.account-menu-email {
+	color: var(--ng-ink-secondary);
+}
+.account-menu button {
+	width: 100%;
+	margin-top: 12px;
+	padding: 10px;
+	font: inherit;
+	text-align: left;
+	color: var(--ng-ink);
+	background: none;
+	border: 0;
+	border-radius: var(--radius);
+	cursor: pointer;
+}
+.account-menu button:hover {
+	background: var(--ng-raised-hover);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.avatar,
+	.avatar::before,
+	.account-menu {
+		transition: none;
+	}
+}
