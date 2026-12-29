@@ -70,7 +70,10 @@ export function createApp({
 	api.use('/api-keys', createApiKeyRouter(authService, apiKeyService));
 	api.use('/exports', createExportRouter(authService, exportRepository));
 	api.use('/gyms', createGymRouter(authService, gymRepository));
-	api.use('/mcp', createMcpRouter({ apiKeyService, prospectRepository, log }));
+	api.use(
+		'/mcp',
+		createMcpRouter({ apiKeyService, prospectRepository, outreachRepository, log }),
+	);
 	api.use('/prospects', createProspectRouter(authService, prospectRepository));
 	app.use('/api', api);
 

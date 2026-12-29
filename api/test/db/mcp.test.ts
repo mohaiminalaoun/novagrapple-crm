@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { after, before, test } from 'node:test';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { eq } from 'drizzle-orm';
 import { createApp } from '../../src/app.ts';
-import { apiKeys, gyms, prospects } from '../../src/db/schema.ts';
+import { apiKeys, gyms, outreachEntries, prospects } from '../../src/db/schema.ts';
 import type { Log, LogFields } from '../../src/log.ts';
 import { createApiKeyRepository } from '../../src/modules/apiKeys/apiKeys.repository.ts';
 import { createApiKeyService } from '../../src/modules/apiKeys/apiKeys.service.ts';
@@ -22,6 +22,11 @@ import { createTestDatabase } from './testDatabase.ts';
 
 type FoundProspect = { name: string; doNotContact: boolean } & Record<string, unknown>;
 type SearchResult = { total: number; nextCursor: string | null; prospects: FoundProspect[] };
+type MessagesResult = {
+	prospect: { name: string; doNotContact: boolean };
+	nextCursor: string | null;
+	entries: Record<string, unknown>[];
+};
 
 const password = randomBytes(18).toString('base64');
 const logged: (LogFields & { message: string })[] = [];
@@ -130,18 +135,44 @@ async function withClient<Result>(key: string, use: (client: Client) => Promise<
 	}
 }
 
-async function callSearch(filters: Record<string, unknown>, key = firstKey) {
-	const result = await withClient(key, (client) =>
-		client.callTool({ name: 'search_prospects', arguments: filters }),
-	);
+async function callTool(name: string, input: Record<string, unknown>, key = firstKey) {
+	const result = await withClient(key, (client) => client.callTool({ name, arguments: input }));
 	const [content] = result.content as { type: string; text: string }[];
 	return { isError: result.isError === true, text: content!.text };
 }
 
 async function search(filters: Record<string, unknown> = {}, key = firstKey) {
-	const { isError, text } = await callSearch(filters, key);
+	const { isError, text } = await callTool('search_prospects', filters, key);
 	assert.equal(isError, false, text);
 	return JSON.parse(text) as SearchResult;
+}
+
+async function getMessages(input: Record<string, unknown>, key = firstKey) {
+	const { isError, text } = await callTool('get_prospect_messages', input, key);
+	assert.equal(isError, false, text);
+	return JSON.parse(text) as MessagesResult;
+}
+
+async function createProspectWithEntries(
+	details: { name: string; doNotContact?: boolean },
+	entries: Pick<
+		typeof outreachEntries.$inferInsert,
+		'channel' | 'direction' | 'occurredAt' | 'message' | 'note'
+	>[],
+) {
+	const { organizationId, userId } = await createOwner(`${details.name}@example.com`);
+	const [prospect] = await database.db
+		.insert(prospects)
+		.values({ organizationId, handle: '@sample', ...details })
+		.returning();
+	const prospectId = prospect!.id;
+	await database.db
+		.insert(outreachEntries)
+		.values(
+			entries.map((entry) => ({ ...entry, organizationId, prospectId, loggedBy: userId })),
+		);
+	const { key } = await createKey({ organizationId, userId });
+	return { prospectId, key };
 }
 
 async function namesFound(filters: Record<string, unknown>) {
@@ -206,14 +237,14 @@ test('only POST is served', async () => {
 	assert.equal(res.headers.get('allow'), 'POST');
 });
 
-test('the only tool is marked read-only', async () => {
+test('every tool is marked read-only', async () => {
 	const { tools } = await withClient(firstKey, (client) => client.listTools());
 
 	assert.deepEqual(
 		tools.map(({ name }) => name),
-		['search_prospects'],
+		['search_prospects', 'get_prospect_messages'],
 	);
-	assert.equal(tools[0]!.annotations!.readOnlyHint, true);
+	assert.ok(tools.every(({ annotations }) => annotations!.readOnlyHint));
 });
 
 test('each key sees only its own organization', async () => {
@@ -275,7 +306,7 @@ test('invalid filters are explained to the AI', async () => {
 		{ name: ' ' },
 		{ cursor: 'made-up' },
 	]) {
-		const { isError, text } = await callSearch(filters);
+		const { isError, text } = await callTool('search_prospects', filters);
 		assert.equal(isError, true, JSON.stringify(filters));
 		assert.match(text, /invalid/i);
 	}
@@ -298,11 +329,115 @@ test('a database failure reveals nothing to the caller or the log', async (t) =>
 		throw new Error('Failed query: select secret-value', { cause });
 	});
 
-	const { isError, text } = await callSearch({ name: 'Alex' });
+	const { isError, text } = await callTool('search_prospects', { name: 'Alex' });
 
 	assert.equal(isError, true);
 	assert.equal(text, 'Something went wrong. Try again.');
 	const failure = logged.find(({ message }) => message === 'Tool failed');
 	assert.equal(failure!.code, '57014');
 	assert.ok(!JSON.stringify(logged).includes('secret-value'));
+});
+
+test('messages come newest first, with notes and whether contact is allowed', async () => {
+	const { prospectId, key } = await createProspectWithEntries(
+		{ name: 'Drew', doNotContact: true },
+		[
+			{
+				channel: 'instagram',
+				direction: 'sent',
+				occurredAt: new Date('2026-01-01T10:00:00Z'),
+				message: 'Want to try a class?',
+			},
+			{
+				channel: 'phone',
+				direction: 'received',
+				occurredAt: new Date('2026-01-02T10:00:00Z'),
+				note: 'Asked to stop',
+			},
+		],
+	);
+
+	assert.deepEqual(await getMessages({ prospectId }, key), {
+		prospect: { name: 'Drew', doNotContact: true },
+		nextCursor: null,
+		entries: [
+			{
+				direction: 'received',
+				channel: 'phone',
+				occurredAt: '2026-01-02T10:00:00.000Z',
+				message: null,
+				note: 'Asked to stop',
+			},
+			{
+				direction: 'sent',
+				channel: 'instagram',
+				occurredAt: '2026-01-01T10:00:00.000Z',
+				message: 'Want to try a class?',
+				note: null,
+			},
+		],
+	});
+});
+
+test('message pages cover every entry once, even at the same time', async () => {
+	const occurredAt = new Date('2026-01-01T10:00:00Z');
+	const { prospectId, key } = await createProspectWithEntries(
+		{ name: 'Emery' },
+		['one', 'two', 'three'].map((message) => ({
+			channel: 'email' as const,
+			direction: 'sent' as const,
+			occurredAt,
+			message,
+		})),
+	);
+
+	const messages: unknown[] = [];
+	let cursor: string | undefined;
+	for (let page = 0; page < 3; page += 1) {
+		const result = await getMessages({ prospectId, limit: 1, cursor }, key);
+		messages.push(...result.entries.map(({ message }) => message));
+		cursor = result.nextCursor ?? undefined;
+	}
+
+	assert.equal(cursor, undefined);
+	assert.deepEqual(messages.sort(), ['one', 'three', 'two']);
+});
+
+test("another organization's prospect looks the same as a missing one", async () => {
+	const { prospectId } = await createProspectWithEntries({ name: 'Finley' }, [
+		{ channel: 'email', direction: 'received', message: 'Private reply' },
+	]);
+
+	const foreign = await callTool('get_prospect_messages', { prospectId });
+	const missing = await callTool('get_prospect_messages', { prospectId: randomUUID() });
+
+	assert.equal(foreign.isError, true);
+	assert.match(foreign.text, /not found/i);
+	assert.deepEqual(foreign, missing);
+});
+
+test('invalid message requests are explained to the AI', async () => {
+	const prospectId = randomUUID();
+	for (const input of [
+		{},
+		{ prospectId: 'Alex' },
+		{ prospectId, limit: 51 },
+		{ prospectId, cursor: 'made-up' },
+	]) {
+		const { isError, text } = await callTool('get_prospect_messages', input);
+		assert.equal(isError, true, JSON.stringify(input));
+		assert.match(text, /invalid/i);
+	}
+});
+
+test('reading messages is logged without their content', async () => {
+	const { prospectId, key } = await createProspectWithEntries({ name: 'Gray' }, [
+		{ channel: 'email', direction: 'received', message: 'Private reply', note: 'Private note' },
+	]);
+	logged.length = 0;
+	await getMessages({ prospectId }, key);
+
+	const call = logged.find(({ message }) => message === 'Tool called');
+	assert.equal(call!.tool, 'get_prospect_messages');
+	assert.doesNotMatch(JSON.stringify(logged), /Private|Gray/);
 });

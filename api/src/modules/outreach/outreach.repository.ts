@@ -114,7 +114,7 @@ export function createOutreachRepository(db: Database) {
 			after?: PageCursor,
 		) {
 			const [prospect] = await db
-				.select({ id: prospects.id })
+				.select({ name: prospects.name, doNotContact: prospects.doNotContact })
 				.from(prospects)
 				.where(
 					and(eq(prospects.organizationId, organizationId), eq(prospects.id, prospectId)),
@@ -153,7 +153,11 @@ export function createOutreachRepository(db: Database) {
 					? { time: last.exactOccurredAt, id: last.id }
 					: undefined;
 
-			return { entries: page.map(({ exactOccurredAt, ...entry }) => entry), nextCursor };
+			return {
+				prospect,
+				entries: page.map(({ exactOccurredAt, ...entry }) => entry),
+				nextCursor,
+			};
 		},
 	};
 }
