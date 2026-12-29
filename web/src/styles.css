@@ -25,6 +25,21 @@ body {
 	margin: 0;
 	font-size: 0.875rem;
 }
+/* Dots behind every page, fading out toward the bottom of the first screen. */
+body::before {
+	content: '';
+	position: absolute;
+	inset: 0 0 auto;
+	z-index: -1;
+	height: 100svh;
+	background: radial-gradient(
+			color-mix(in srgb, var(--ng-accent-text) 60%, transparent) 1px,
+			transparent 1.5px
+		)
+		center top / 14px 14px;
+	mask-image: linear-gradient(black, transparent 90%);
+	pointer-events: none;
+}
 p,
 dl,
 dd {
