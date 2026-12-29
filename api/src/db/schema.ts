@@ -16,12 +16,25 @@ import {
 	uuid,
 } from 'drizzle-orm/pg-core';
 
-// These rules must stay in step with web/src/data/duplicates.ts.
-const HANDLE_KEY = String.raw`nullif(regexp_replace(regexp_replace(regexp_replace(
-	lower(btrim(handle)),
-	'^(https?://)?(www\.)?instagram\.com/', ''),
-	'[/?#].*$', ''),
-	'^@+', ''), '')`;
+const HANDLE = 'lower(btrim(handle))';
+const LINK_START = String.raw`^(https?://)?((www|m)\.)?`;
+// A bare "name.surname" or "name.surname/" is a username, not a link.
+const IS_OTHER_LINK = String.raw`${HANDLE} ~ '^(https?://|[^/?#@]+\.[^/?#]+/[^/?#])'
+	and ${HANDLE} !~ '${LINK_START}instagram\.com/'`;
+// Numbered Facebook profiles all share one path, so only the id tells them apart.
+const FACEBOOK_ID_LINK = String.raw`${LINK_START}facebook\.com/profile\.php\?([^#]*&)?id=([0-9]+).*$`;
+// Links to other sites keep the site, so the same username on two sites stays distinct.
+const HANDLE_KEY = String.raw`nullif(case
+	when ${HANDLE} ~ '${FACEBOOK_ID_LINK}'
+		then regexp_replace(${HANDLE}, '${FACEBOOK_ID_LINK}', 'facebook.com/profile.php?id=\5')
+	when ${IS_OTHER_LINK}
+		then regexp_replace(regexp_replace(${HANDLE}, '${LINK_START}', ''), '/*([?#].*)?$', '')
+	else regexp_replace(regexp_replace(regexp_replace(
+		${HANDLE},
+		'${LINK_START}instagram\.com/', ''),
+		'[/?#].*$', ''),
+		'^@+', '')
+end, '')`;
 const EMAIL_KEY = String.raw`nullif(lower(btrim(email)), '')`;
 const PHONE_KEY = String.raw`nullif(regexp_replace(
 	regexp_replace(phone, '[^0-9]', '', 'g'),

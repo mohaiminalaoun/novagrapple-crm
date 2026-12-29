@@ -49,6 +49,42 @@ test('the same contact written differently is rejected', async () => {
 	}
 });
 
+test('links to different people or sites are not duplicates', async () => {
+	for (const handle of [
+		'https://www.facebook.com/example.one',
+		'https://www.facebook.com/example.two',
+		'https://www.facebook.com/profile.php?id=1001',
+		'https://www.facebook.com/profile.php?id=1002',
+		'https://www.tiktok.com/@example.one',
+		'https://www.instagram.com/example.one/',
+		'one',
+		'm.one',
+		'www.one/',
+	]) {
+		await assert.doesNotReject(insert({ handle }), handle);
+	}
+});
+
+test('the same link written differently is rejected', async () => {
+	const links = {
+		'https://www.facebook.com/Example.Same': [
+			'facebook.com/example.same',
+			'http://m.facebook.com/example.same/?ref=share#about',
+		],
+		'https://www.facebook.com/profile.php?id=2001': [
+			'm.facebook.com/profile.php?ref=share&id=2001&tab=about',
+		],
+		'example.same': ['https://m.instagram.com/example.same/', 'example.same/', '@example.same'],
+	};
+
+	for (const [original, variants] of Object.entries(links)) {
+		await insert({ handle: original });
+		for (const handle of variants) {
+			await assert.rejects(insert({ handle }), violates(UNIQUE_VIOLATION), handle);
+		}
+	}
+});
+
 test('another organization may hold the same contact', async () => {
 	await insert({ organizationId: secondOrg, handle: '@example_alex' });
 });
@@ -64,6 +100,7 @@ test('two simultaneous inserts leave exactly one prospect', async () => {
 test('a prospect needs a name and a contact', async () => {
 	await assert.rejects(insert({}), violates(CHECK_VIOLATION));
 	await assert.rejects(insert({ handle: '@' }), violates(CHECK_VIOLATION));
+	await assert.rejects(insert({ handle: 'https://' }), violates(CHECK_VIOLATION));
 	await assert.rejects(
 		insert({ name: '  ', handle: '@example_blank' }),
 		violates(CHECK_VIOLATION),
