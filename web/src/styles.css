@@ -5,6 +5,8 @@
 	--radius: 8px;
 	--page-width: 1052px;
 	--page-gutter: 20px;
+	/* What outlined buttons sit on. Solid on the page, so the dots do not show through them. */
+	--button-surface: var(--ng-bg);
 	/* Font stack follows Prime/react-frontend. */
 	--sans:
 		ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
@@ -24,6 +26,21 @@
 body {
 	margin: 0;
 	font-size: 0.875rem;
+}
+/* Dots behind every page, fading out toward the bottom of the first screen. */
+body::before {
+	content: '';
+	position: absolute;
+	inset: 0 0 auto;
+	z-index: -1;
+	height: 100svh;
+	background: radial-gradient(
+			color-mix(in srgb, var(--ng-accent-text) 40%, transparent) 1px,
+			transparent 1.5px
+		)
+		center top / 14px 14px;
+	mask-image: linear-gradient(black, transparent 90%);
+	pointer-events: none;
 }
 p,
 dl,
@@ -126,7 +143,7 @@ nav a:hover {
 	height: 40px;
 	padding: 0;
 	color: var(--ng-accent-text);
-	background: none;
+	background: var(--ng-bg);
 	border: 1px solid var(--ng-border);
 	border-radius: var(--radius);
 	cursor: pointer;
@@ -228,14 +245,14 @@ nav a:hover {
 	white-space: nowrap;
 	text-decoration: none;
 	color: var(--ng-ink);
-	background: transparent;
+	background: var(--button-surface);
 	border: 1px solid var(--ng-border-control);
 	border-radius: var(--radius);
 	cursor: pointer;
 }
 .button:not(:disabled):hover,
 .choice:hover {
-	background: var(--ng-panel);
+	background: linear-gradient(var(--ng-panel), var(--ng-panel)) var(--button-surface);
 }
 .button.primary {
 	color: var(--ng-on-accent);
@@ -262,11 +279,17 @@ nav a:hover {
 /* A selection is tinted, not filled, so it never looks like the main button. */
 .choice[aria-pressed='true'] {
 	font-weight: 600;
-	background: var(--ng-accent-subtle);
+	background: linear-gradient(var(--ng-accent-subtle), var(--ng-accent-subtle))
+		var(--button-surface);
 	border-color: var(--ng-accent);
 }
 
 /* Cards */
+.card,
+.table-frame,
+.dialog {
+	--button-surface: transparent;
+}
 .card,
 .table-frame {
 	background: var(--ng-raised);
