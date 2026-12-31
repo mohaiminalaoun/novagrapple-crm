@@ -486,6 +486,51 @@ th {
 	font-weight: 400;
 	color: var(--ng-ink-secondary);
 }
+.sortable {
+	/* Holds the stretched button. */
+	position: relative;
+	padding: 0;
+}
+.sortable button {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding: 12px 16px;
+	font: inherit;
+	color: inherit;
+	text-align: left;
+	background: none;
+	border: 0;
+	cursor: pointer;
+}
+.sortable button::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+}
+.sortable button:hover,
+.sortable[aria-sort] button {
+	color: var(--ng-ink);
+}
+.sortable[aria-sort] button {
+	font-weight: 600;
+}
+.sortable button:focus-visible {
+	outline-offset: -2px;
+}
+.sortable svg {
+	flex: none;
+	width: 8px;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.5;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+.sortable[aria-sort='ascending'] .down,
+.sortable[aria-sort='descending'] .up {
+	visibility: hidden;
+}
 tbody tr {
 	/* Holds the stretched row link. */
 	position: relative;
@@ -633,8 +678,23 @@ tbody tr:hover {
 	.directory-head input {
 		flex-basis: 100%;
 	}
-	th,
-	td {
+	th:not(.sortable),
+	td,
+	.sortable button {
 		padding: 12px 10px;
+	}
+}
+
+@media (max-width: 374px) {
+	th:not(.sortable),
+	td,
+	.sortable button {
+		padding-inline: 6px;
+	}
+	td .stage {
+		white-space: normal;
+	}
+	td .stage::before {
+		flex: none;
 	}
 }

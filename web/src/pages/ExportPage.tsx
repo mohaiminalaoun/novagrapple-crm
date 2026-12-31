@@ -6,6 +6,7 @@ import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { FormError } from '../components/FormError';
 import { PageHeader } from '../components/PageHeader';
+import { useBackToProspects } from '../data/listView';
 import { localDate } from '../data/prospects';
 
 const FILES: { name: ExportName; label: string }[] = [
@@ -26,6 +27,7 @@ function saveFile(file: Blob, fileName: string) {
 
 export function ExportPage() {
 	const navigate = useNavigate();
+	const back = useBackToProspects();
 	const [downloading, setDownloading] = useState<ExportName>();
 	const [error, setError] = useState('');
 
@@ -46,7 +48,7 @@ export function ExportPage() {
 
 	return (
 		<>
-			<PageHeader title="Export" back={{ to: '/prospects', label: 'Back to prospects' }} />
+			<PageHeader title="Export" back={back} />
 			<div className="stack">
 				<Card title="Download your data">
 					<div className="actions">

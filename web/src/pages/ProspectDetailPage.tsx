@@ -7,6 +7,7 @@ import { LoadError } from '../components/LoadError';
 import { PageHeader } from '../components/PageHeader';
 import { StageTag } from '../components/StageTag';
 import { instagramDmUrl } from '../data/instagram';
+import { useBackToProspects } from '../data/listView';
 import { localDate } from '../data/prospects';
 import { FollowUpCard } from './FollowUpCard';
 import { OutreachSection } from './OutreachSection';
@@ -46,11 +47,10 @@ function useProspect(id: string) {
 	return { prospect, failed, reload: () => setAttempt((current) => current + 1) };
 }
 
-const back = { to: '/prospects', label: 'Back to prospects' };
-
 export function ProspectDetailPage() {
 	const { id } = useParams();
 	const { prospect, failed, reload } = useProspect(id!);
+	const back = useBackToProspects();
 	const today = localDate();
 	const [openForm, setOpenForm] = useState<OpenForm | undefined>(useLocation().state?.openForm);
 

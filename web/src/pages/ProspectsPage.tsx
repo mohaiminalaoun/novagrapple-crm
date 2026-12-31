@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { fetchAllProspects, SessionExpiredError, type ListedProspect } from '../api/prospects';
 import { ButtonLink } from '../components/Button';
 import { Card } from '../components/Card';
@@ -7,18 +7,23 @@ import { ChoiceGroup } from '../components/ChoiceGroup';
 import { FollowUpDate } from '../components/FollowUpDate';
 import { LoadError } from '../components/LoadError';
 import { PageHeader } from '../components/PageHeader';
+import { SortableHeader } from '../components/SortableHeader';
 import { StageTag } from '../components/StageTag';
+import { useListViewState } from '../data/listView';
 import { localDate, STAGE_LABELS, STAGES, type Stage } from '../data/prospects';
+import { PROSPECT_SORT_COLUMNS, sortRows } from '../data/sort';
+import { useUrlParams, useUrlSort } from '../data/useUrlParams';
 
 type RowProps = { prospect: ListedProspect; today: string };
 
 function DueRow({ prospect, today }: RowProps) {
 	const { id, name, gym, city, followUp } = prospect;
 	const url = `/prospects/${id}`;
+	const listView = useListViewState();
 	return (
 		<li className="due-row">
 			<div className="who">
-				<Link className="link" to={url}>
+				<Link className="link" to={url} state={listView}>
 					{name}
 				</Link>
 				<span>{gym || city}</span>
@@ -26,7 +31,7 @@ function DueRow({ prospect, today }: RowProps) {
 			<FollowUpDate date={followUp} today={today} />
 			<ButtonLink
 				to={url}
-				state={{ openForm: 'outreach' }}
+				state={{ ...listView, openForm: 'outreach' }}
 				aria-label={`Log outreach with ${name}`}
 			>
 				Log outreach
@@ -37,10 +42,11 @@ function DueRow({ prospect, today }: RowProps) {
 
 function ProspectRow({ prospect, today }: RowProps) {
 	const { id, name, gym, city, handle, phone, email, stage, followUp } = prospect;
+	const listView = useListViewState();
 	return (
 		<tr>
 			<td className="who">
-				<Link className="row-link" to={`/prospects/${id}`}>
+				<Link className="row-link" to={`/prospects/${id}`} state={listView}>
 					{name}
 				</Link>
 				<span>{gym || handle || email || phone}</span>
@@ -95,25 +101,12 @@ function useAllProspects() {
 
 export function ProspectsPage() {
 	const { prospects, failed, retry } = useAllProspects();
-	const [params, setParams] = useSearchParams();
+	const { params, updateParams } = useUrlParams();
+	const { sort, setSort } = useUrlSort(PROSPECT_SORT_COLUMNS);
+	const listView = useListViewState();
 	const query = params.get('q') ?? '';
 	const stage = STAGES.find((s) => s === params.get('stage')) ?? '';
 	const today = localDate();
-
-	function setFilter(key: string, value: string) {
-		setParams(
-			(current) => {
-				const next = new URLSearchParams(current);
-				if (value) {
-					next.set(key, value);
-				} else {
-					next.delete(key);
-				}
-				return next;
-			},
-			{ replace: true },
-		);
-	}
 
 	if (failed) {
 		return <LoadError message="Could not load prospects." onRetry={retry} />;
@@ -132,7 +125,8 @@ export function ProspectsPage() {
 			v.toLowerCase().includes(needle),
 		),
 	);
-	const visible = matches.filter((p) => !stage || p.stage === stage);
+	const inStage = matches.filter((p) => !stage || p.stage === stage);
+	const visible = sortRows(inStage, PROSPECT_SORT_COLUMNS, sort);
 
 	return (
 		<>
@@ -140,8 +134,10 @@ export function ProspectsPage() {
 				title="Prospects"
 				actions={
 					<>
-						<ButtonLink to="/export">Export</ButtonLink>
-						<ButtonLink variant="primary" to="/prospects/new">
+						<ButtonLink to="/export" state={listView}>
+							Export
+						</ButtonLink>
+						<ButtonLink variant="primary" to="/prospects/new" state={listView}>
 							New prospect
 						</ButtonLink>
 					</>
@@ -168,7 +164,7 @@ export function ProspectsPage() {
 						aria-label="Search prospects"
 						placeholder="Search name, gym or city"
 						value={query}
-						onChange={(e) => setFilter('q', e.target.value)}
+						onChange={(e) => updateParams({ q: e.target.value })}
 					/>
 				</div>
 				<ChoiceGroup
@@ -176,19 +172,38 @@ export function ProspectsPage() {
 					hideLabel
 					options={stageOptions(matches)}
 					value={stage}
-					onChange={(value) => setFilter('stage', value)}
+					onChange={(value) => updateParams({ stage: value })}
 				/>
 				{visible.length ? (
 					<div className="table-frame">
 						<table>
 							<thead>
 								<tr>
-									<th scope="col">Instructor</th>
-									<th scope="col">Stage</th>
-									<th scope="col" className="city">
-										City
-									</th>
-									<th scope="col">Next follow-up</th>
+									<SortableHeader
+										label="Instructor"
+										sortKey="name"
+										sort={sort}
+										onSort={setSort}
+									/>
+									<SortableHeader
+										label="Stage"
+										sortKey="stage"
+										sort={sort}
+										onSort={setSort}
+									/>
+									<SortableHeader
+										label="City"
+										sortKey="city"
+										sort={sort}
+										onSort={setSort}
+										className="city"
+									/>
+									<SortableHeader
+										label="Next follow-up"
+										sortKey="followUp"
+										sort={sort}
+										onSort={setSort}
+									/>
 								</tr>
 							</thead>
 							<tbody>

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { Link } from 'react-router';
 import { createGym, fetchAllGyms, type GymDetails } from '../api/gyms';
 import { fetchAllProspects } from '../api/prospects';
 import { Button } from '../components/Button';
@@ -7,8 +7,12 @@ import { Card } from '../components/Card';
 import { Field } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { PageHeader } from '../components/PageHeader';
+import { SortableHeader } from '../components/SortableHeader';
 import { gymCities, isSameCity, type Gym } from '../data/gyms';
+import { useListViewState } from '../data/listView';
+import { gymSortColumns, sortRows } from '../data/sort';
 import { useLoaded } from '../data/useLoaded';
+import { useUrlParams, useUrlSort } from '../data/useUrlParams';
 import { GymForm } from './GymForm';
 
 async function loadGyms(signal: AbortSignal) {
@@ -32,6 +36,7 @@ function AddGymCard({
 	onClose: () => void;
 }) {
 	const [lastAdded, setLastAdded] = useState<Gym>();
+	const listView = useListViewState();
 
 	async function save(details: GymDetails) {
 		setLastAdded(await createGym(details));
@@ -43,7 +48,7 @@ function AddGymCard({
 			{lastAdded && (
 				<p className="note" role="status">
 					Added{' '}
-					<Link className="link" to={`/gyms/${lastAdded.id}`}>
+					<Link className="link" to={`/gyms/${lastAdded.id}`} state={listView}>
 						{lastAdded.name}
 					</Link>
 					.
@@ -62,21 +67,29 @@ function AddGymCard({
 }
 
 function GymTable({ gyms, contactCounts }: { gyms: Gym[]; contactCounts: Map<string, number> }) {
+	const columns = gymSortColumns(contactCounts);
+	const { sort, setSort } = useUrlSort(columns);
+	const listView = useListViewState();
 	return (
 		<div className="table-frame">
 			<table>
 				<thead>
 					<tr>
-						<th scope="col">Gym</th>
-						<th scope="col">City</th>
-						<th scope="col">Contacts</th>
+						<SortableHeader label="Gym" sortKey="name" sort={sort} onSort={setSort} />
+						<SortableHeader label="City" sortKey="city" sort={sort} onSort={setSort} />
+						<SortableHeader
+							label="Contacts"
+							sortKey="contacts"
+							sort={sort}
+							onSort={setSort}
+						/>
 					</tr>
 				</thead>
 				<tbody>
-					{gyms.map(({ id, name, city, handle }) => (
+					{sortRows(gyms, columns, sort).map(({ id, name, city, handle }) => (
 						<tr key={id}>
 							<td className="who">
-								<Link className="row-link" to={`/gyms/${id}`}>
+								<Link className="row-link" to={`/gyms/${id}`} state={listView}>
 									{name}
 								</Link>
 								<span>{handle}</span>
@@ -93,7 +106,7 @@ function GymTable({ gyms, contactCounts }: { gyms: Gym[]; contactCounts: Map<str
 
 export function GymsPage() {
 	const { data, failed, reload } = useLoaded(loadGyms);
-	const [params, setParams] = useSearchParams();
+	const { params, updateParams } = useUrlParams();
 	const [isAdding, setIsAdding] = useState(false);
 
 	if (failed) {
@@ -125,14 +138,7 @@ export function GymsPage() {
 					<AddGymCard city={city} onAdded={reload} onClose={() => setIsAdding(false)} />
 				)}
 				<Field label="Filter by city">
-					<select
-						value={city}
-						onChange={(e) =>
-							setParams(e.target.value ? { city: e.target.value } : {}, {
-								replace: true,
-							})
-						}
-					>
+					<select value={city} onChange={(e) => updateParams({ city: e.target.value })}>
 						<option value="">All cities</option>
 						{cities.map((option) => (
 							<option key={option} value={option}>
