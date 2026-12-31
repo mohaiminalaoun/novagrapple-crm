@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 
 type PageHeaderProps = {
 	title: string;
-	back?: { to: string; label: string };
+	back?: { to: string; label: string; state?: unknown };
 	details?: ReactNode;
 	actions?: ReactNode;
 };
@@ -12,7 +12,7 @@ export function PageHeader({ title, back, details, actions }: PageHeaderProps) {
 	return (
 		<header className="page-header">
 			{back && (
-				<Link className="back" to={back.to}>
+				<Link className="back" to={back.to} state={back.state}>
 					{back.label}
 				</Link>
 			)}

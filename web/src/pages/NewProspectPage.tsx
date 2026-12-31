@@ -11,6 +11,7 @@ import { ProspectFields } from '../components/ProspectFields';
 import { StageField } from '../components/StageField';
 import { matchGym, type Gym } from '../data/gyms';
 import { draftDate, emptyDraft, toNewEntry } from '../data/entryDraft';
+import { useBackToProspects, useListSearch } from '../data/listView';
 import { findDetailsError, trimDetails, type ProspectDetails } from '../data/prospectDetails';
 import type { Stage } from '../data/prospects';
 import { suggestFollowUp, suggestStage } from '../data/standing';
@@ -26,7 +27,7 @@ const empty: ProspectDetails = {
 };
 
 /** Passed by the gym page, to start from that gym. */
-export type NewProspectState = { gym: Gym; isGymItself?: boolean };
+export type NewProspectState = { gym: Gym; isGymItself?: boolean; listSearch?: string };
 
 function initialForm({ gym, isGymItself }: Partial<NewProspectState>) {
 	return {
@@ -41,6 +42,8 @@ function initialForm({ gym, isGymItself }: Partial<NewProspectState>) {
 export function NewProspectPage() {
 	const navigate = useNavigate();
 	const startedFrom: Partial<NewProspectState> = useLocation().state ?? {};
+	const listView = { listSearch: useListSearch() };
+	const backToProspects = useBackToProspects();
 	const [form, setForm] = useState(() => initialForm(startedFrom));
 	// Without the list, a typed name still works: the API matches it to a saved gym.
 	const { data: gyms } = useLoaded(fetchAllGyms);
@@ -86,7 +89,7 @@ export function NewProspectPage() {
 				outreach: hasMessage ? toNewEntry(draft) : undefined,
 			});
 			const next = startedFrom.gym ? `/gyms/${startedFrom.gym.id}` : `/prospects/${id}`;
-			navigate(next, { replace: true });
+			navigate(next, { replace: true, state: listView });
 		} catch (caught) {
 			if (caught instanceof SessionExpiredError) {
 				navigate('/login', { replace: true });
@@ -109,8 +112,9 @@ export function NewProspectPage() {
 						? {
 								to: `/gyms/${startedFrom.gym.id}`,
 								label: `Back to ${startedFrom.gym.name}`,
+								state: listView,
 							}
-						: { to: '/prospects', label: 'Back to prospects' }
+						: backToProspects
 				}
 				title="New prospect"
 			/>
