@@ -25,6 +25,9 @@
 	--ng-danger: #d16a5c;
 	--ng-danger-subtle: rgb(196 87 74 / 12%);
 	--ng-success: #7fb685;
+	--ng-success-subtle: rgb(127 182 133 / 12%);
+	--ng-info: #7ea6d0;
+	--ng-info-subtle: rgb(126 166 208 / 14%);
 }
 
 [data-palette='light'] {
@@ -47,4 +50,7 @@
 	--ng-danger: #b3402f;
 	--ng-danger-subtle: rgb(179 64 47 / 12%);
 	--ng-success: #2f6b34;
+	--ng-success-subtle: rgb(47 107 52 / 14%);
+	--ng-info: #2f64a0;
+	--ng-info-subtle: rgb(47 100 160 / 14%);
 }
