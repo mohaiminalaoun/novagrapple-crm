@@ -408,7 +408,8 @@ legend {
 	background: transparent;
 }
 .stage[data-stage='Replied'] {
-	--dot: var(--ng-ink);
+	--dot: var(--ng-info);
+	background: var(--ng-info-subtle);
 }
 .stage[data-stage='Interested'] {
 	--dot: var(--ng-accent);
@@ -416,6 +417,7 @@ legend {
 }
 .stage[data-stage='Won'] {
 	--dot: var(--ng-success);
+	background: var(--ng-success-subtle);
 }
 .follow-up[data-status='late'] {
 	font-weight: 600;
